@@ -374,7 +374,7 @@
   </main>
 
   <!-- Barra de Navegação Inferior Fixa -->
-  <nav class="fixed bottom-0 inset-x-0 w-full shrink-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
+<nav class="fixed bottom-0 inset-x-0 w-full shrink-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
     <div class="max-w-3xl mx-auto grid grid-cols-4 px-2 py-1.5">
       <button type="button" data-tab="treino" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -395,12 +395,12 @@
         </svg>
         Agenda
       </button>
-      <button type="button" data-tab="progresso" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">
+      <a href="./progresso.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path d="M3 3v18h18M7 14l4-4 3 3 6-6"></path>
         </svg>
         Progresso
-      </button>
+      </a>
     </div>
   </nav>
 
@@ -881,9 +881,10 @@
       document.getElementById('icon-moon').classList.toggle('hidden', isDark);
     }
 
-    function switchTab(tabName) {
-      ['treino', 'corridas', 'agenda', 'progresso'].forEach((t) => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+function switchTab(tabName) {
+      ['treino', 'corridas', 'agenda'].forEach((t) => {
+        const el = document.getElementById(`tab-${t}`);
+        if (el) el.classList.toggle('hidden', t !== tabName);
       });
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         const active = btn.dataset.tab === tabName;
@@ -891,14 +892,21 @@
           ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition'
           : 'nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition';
       });
+      if (window.location.hash !== `#${tabName}`) {
+        history.replaceState(null, '', `#${tabName}`);
+      }
       if (tabName === 'corridas') renderRuns();
       if (tabName === 'agenda') renderAgenda();
-      if (tabName === 'progresso') renderProgress();
     }
 
-    let timerSeconds = 90;
-    let timerMode = 'countdown';
-    let timerInterval = null;
+    function applyHashTab() {
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      if (['treino', 'corridas', 'agenda'].includes(hash)) {
+        switchTab(hash);
+      }
+    }
+
+    window.addEventListener('hashchange', applyHashTab);
 
     function formatTime(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -1585,9 +1593,9 @@
     renderTreinoTab();
     renderRuns();
     renderAgenda();
-    renderProgress();
     updateTimerUI();
     updateSyncStatusUI();
+    applyHashTab();
     if (navigator.onLine && state.syncConfig.endpointUrl && state.syncConfig.token) {
       flushSyncQueue(true);
       pullFromAppsScript(true);
