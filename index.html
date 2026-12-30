@@ -1,3 +1,15 @@
+Aqui está o seu `index.html` completo já atualizado, pronto para copiar e colar no GitHub Pages.
+
+### O que foi alterado (preservando o layout congelado)
+
+1. **RPE removido das séries na aba Treino:** grade reorganizada para **Série (2) · Carga (4) · Reps/Seg (4) · Timer (2)**, payload sem `rpe` e `rpeRir: ''` na fila do Sheets (a aba Corridas continua com RPE intacto).
+2. **Rascunho persistente no `localStorage` (`treino_corrida_draft_v1`):** salva `sets` e o estado dos checks (`✓ Feito` / `Concluir`) a cada alteração; se fechar o Chrome Android sem querer, tudo volta ao reabrir.
+3. **Reset após salvar:** ao clicar em **Salvar sessão e sincronizar**, o rascunho daquela ficha é limpo para o próximo treino começar zerado.
+4. **Atualização automática da Agenda:** ao salvar um treino ou corrida, se a data coincidir com um dia da **Semana de Transição**, o status muda automaticamente para **Concluído** e a aba `#agenda` é re-renderizada.
+5. **Timer inline no botão de descanso:** cada botão `Xs` exibe a contagem regressiva compacta (`2:00` → `1:59` → `59s`) sem precisar voltar ao topo, mantendo o timer principal sincronizado.
+6. **Correção do link de favicon:** ajustado o atributo `xmlns` que estava colado com sintaxe de Markdown.
+
+```html
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
 <head>
@@ -6,7 +18,7 @@
   <title>Meu Treino</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#020617" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23a3e635'/></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23a3e635'/></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -351,6 +363,8 @@
       flushSyncQueue
     } from './js/app-sync.js';
 
+    const DRAFT_STORAGE_KEY = 'treino_corrida_draft_v1';
+
     const WORKOUT_PLANS = {
       supA: {
         id: 'supA',
@@ -452,6 +466,8 @@
     let state = loadState();
     let syncQueue = loadSyncQueue();
     let draftSets = {};
+    let draftDoneExercises = {};
+    const rowTimers = {};
     let isSyncing = false;
     let timerSeconds = 90;
     let timerMode = 'countdown';
@@ -463,6 +479,37 @@
       } catch {
         showToast('Erro ao salvar localmente.');
       }
+    }
+
+    function readAllDrafts() {
+      try {
+        const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveDraftForWorkout(workoutId) {
+      if (!workoutId) return;
+      const all = readAllDrafts();
+      all[workoutId] = {
+        updatedAt: Date.now(),
+        sets: draftSets,
+        doneExercises: draftDoneExercises
+      };
+      try {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(all));
+      } catch {}
+    }
+
+    function clearDraftForWorkout(workoutId) {
+      if (!workoutId) return;
+      const all = readAllDrafts();
+      delete all[workoutId];
+      try {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(all));
+      } catch {}
     }
 
     function showToast(msg) {
@@ -556,6 +603,7 @@
         state = loadState();
         if (res.ok) {
           renderRuns();
+          renderAgenda();
           updateSyncStatusUI(`Histórico atualizado (${Array.isArray(res.rows) ? res.rows.length : 0} linhas do Sheets).`);
           if (!silent) showToast('Histórico puxado do Google Sheets!');
         } else {
@@ -636,6 +684,16 @@
       return `${m}:${r}`;
     }
 
+    function formatShortRest(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      if (s >= 60) {
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${m}:${String(rem).padStart(2, '0')}`;
+      }
+      return `${s}s`;
+    }
+
     function updateTimerUI() {
       document.getElementById('timer-display').textContent = formatTime(timerSeconds);
       const badge = document.getElementById('timer-mode-badge');
@@ -653,6 +711,45 @@
     }
 
     window.startRestTimer = startRestTimer;
+
+    function updateRestButtonDom(buttonKey, remaining, active) {
+      const btn = document.querySelector(`.rest-btn[data-rest-key="${CSS.escape(buttonKey)}"]`);
+      if (!btn) return;
+      const baseSec = Number(btn.dataset.restSec) || remaining;
+      btn.textContent = active ? formatShortRest(remaining) : `${baseSec}s`;
+      btn.classList.toggle('bg-sky-500/25', active);
+      btn.classList.toggle('border-sky-400', active);
+      btn.classList.toggle('text-sky-200', active);
+      btn.classList.toggle('tabular-nums', active);
+      btn.classList.toggle('bg-slate-800', !active);
+      btn.classList.toggle('border-slate-700', !active);
+      btn.classList.toggle('text-sky-300', !active);
+    }
+
+    function startInlineRestTimer(buttonKey, seconds) {
+      const total = Math.max(1, Number(seconds) || 60);
+      if (rowTimers[buttonKey]?.intervalId) {
+        clearInterval(rowTimers[buttonKey].intervalId);
+      }
+
+      startRestTimer(total);
+      rowTimers[buttonKey] = { remaining: total, intervalId: null };
+      updateRestButtonDom(buttonKey, total, true);
+
+      rowTimers[buttonKey].intervalId = setInterval(() => {
+        const current = rowTimers[buttonKey];
+        if (!current) return;
+        current.remaining -= 1;
+
+        if (current.remaining <= 0) {
+          clearInterval(current.intervalId);
+          delete rowTimers[buttonKey];
+          updateRestButtonDom(buttonKey, total, false);
+          return;
+        }
+        updateRestButtonDom(buttonKey, current.remaining, true);
+      }, 1000);
+    }
 
     function toggleTimer() {
       if (timerInterval) {
@@ -714,18 +811,41 @@
       };
     }
 
-    function initDraftSets(plan) {
+    function initDraftSets(plan, forceFresh = false) {
+      const saved = !forceFresh ? readAllDrafts()[plan.id] : null;
       draftSets = {};
+      draftDoneExercises = saved?.doneExercises ? { ...saved.doneExercises } : {};
+
       plan.exercises.forEach((ex) => {
+        const savedExSets = saved?.sets?.[ex.id];
+        if (Array.isArray(savedExSets) && savedExSets.length === ex.sets) {
+          draftSets[ex.id] = savedExSets.map((s) => ({
+            kg: s.kg ?? '',
+            reps: s.reps ?? ex.minReps
+          }));
+          return;
+        }
+
         const last = getLastExerciseEntry(ex.id);
         const baseKg = last ? (last.sets[0]?.kg ?? '') : '';
         const baseReps = last ? (last.sets[0]?.reps ?? ex.minReps) : ex.minReps;
         draftSets[ex.id] = Array.from({ length: ex.sets }, (_, idx) => ({
           kg: last?.sets[idx]?.kg ?? baseKg,
-          reps: last?.sets[idx]?.reps ?? baseReps,
-          rpe: last?.sets[idx]?.rpe ?? 8
+          reps: last?.sets[idx]?.reps ?? baseReps
         }));
       });
+    }
+
+    function markAgendaCompletedForDate(dateStr) {
+      if (!dateStr || !Array.isArray(state.transitionWeek)) return false;
+      let changed = false;
+      state.transitionWeek.forEach((item) => {
+        if (item.date === dateStr && item.status !== 'Concluído') {
+          item.status = 'Concluído';
+          changed = true;
+        }
+      });
+      return changed;
     }
 
     function renderWorkoutSelector() {
@@ -798,40 +918,55 @@
           const repLabel = ex.unit ? `${ex.minReps}–${ex.maxReps} ${ex.unit}` : `${ex.minReps}–${ex.maxReps} reps`;
           const restMin = ex.restSec >= 60 ? `${(ex.restSec / 60).toFixed(ex.restSec % 60 === 0 ? 0 : 1)} min` : `${ex.restSec}s`;
           const sets = draftSets[ex.id] || [];
+          const exDone = Boolean(draftDoneExercises[ex.id]);
 
           const setRows = sets
-            .map(
-              (s, i) => `
-              <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
-                <span class="col-span-2 text-slate-400 font-semibold">S${i + 1}</span>
-                <input type="number" step="0.5" min="0" value="${s.kg}" data-ex="${ex.id}" data-set="${i}" data-field="kg" placeholder="kg" class="set-input col-span-3 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
-                <input type="number" min="0" value="${s.reps}" data-ex="${ex.id}" data-set="${i}" data-field="reps" placeholder="reps" class="set-input col-span-3 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
-                <input type="number" step="0.5" min="1" max="10" value="${s.rpe}" data-ex="${ex.id}" data-set="${i}" data-field="rpe" placeholder="RPE" class="set-input col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
-                <button type="button" onclick="startRestTimer(${ex.restSec})" class="col-span-2 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-500/20 text-sky-300 font-semibold text-[11px]" title="Iniciar descanso">
-                  ${ex.restSec}s
-                </button>
-              </div>
-            `
-            )
+            .map((s, i) => {
+              const timerKey = `${plan.id}:${ex.id}:${i}`;
+              const activeRest = rowTimers[timerKey];
+              const btnLabel = activeRest ? formatShortRest(activeRest.remaining) : `${ex.restSec}s`;
+              const btnCls = activeRest
+                ? 'bg-sky-500/25 border-sky-400 text-sky-200 tabular-nums'
+                : 'bg-slate-800 border-slate-700 text-sky-300 hover:bg-sky-500/20';
+
+              return `
+                <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
+                  <span class="col-span-2 text-slate-400 font-semibold">S${i + 1}</span>
+                  <input type="number" step="0.5" min="0" value="${s.kg ?? ''}" data-ex="${ex.id}" data-set="${i}" data-field="kg" placeholder="kg" class="set-input col-span-4 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
+                  <input type="number" min="0" value="${s.reps ?? ''}" data-ex="${ex.id}" data-set="${i}" data-field="reps" placeholder="reps/seg" class="set-input col-span-4 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
+                  <button type="button" data-rest-key="${timerKey}" data-rest-sec="${ex.restSec}" class="rest-btn col-span-2 py-1.5 rounded-lg border font-semibold text-[11px] transition ${btnCls}" title="Iniciar descanso">
+                    ${btnLabel}
+                  </button>
+                </div>
+              `;
+            })
             .join('');
 
           return `
-            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+            <div class="rounded-2xl bg-slate-900/90 border ${exDone ? 'border-lime-500/40' : 'border-slate-800'} p-4 space-y-3 transition">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${ex.tag}</span>
                     <span class="text-xs text-slate-400">${ex.sets}x ${repLabel} · Desc. ${restMin}</span>
                   </div>
-                  <h3 class="text-sm sm:text-base font-bold text-white mt-1">${ex.name}</h3>
+                  <h3 class="text-sm sm:text-base font-bold mt-1 ${exDone ? 'text-lime-200' : 'text-white'}">${ex.name}</h3>
                 </div>
-                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${prog.tone}">${prog.text}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${prog.tone}">${prog.text}</span>
+                  <button type="button" data-toggle-ex="${ex.id}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                    exDone
+                      ? 'bg-lime-400/20 border-lime-400/50 text-lime-300'
+                      : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                  }">
+                    ${exDone ? '✓ Feito' : 'Concluir'}
+                  </button>
+                </div>
               </div>
               <div class="grid grid-cols-12 gap-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-semibold px-0.5">
                 <span class="col-span-2">Série</span>
-                <span class="col-span-3 text-center">Carga (kg)</span>
-                <span class="col-span-3 text-center">Reps/Seg</span>
-                <span class="col-span-2 text-center">RPE</span>
+                <span class="col-span-4 text-center">Carga (kg)</span>
+                <span class="col-span-4 text-center">Reps/Seg</span>
                 <span class="col-span-2 text-center">Timer</span>
               </div>
               <div class="space-y-1.5">${setRows}</div>
@@ -844,6 +979,22 @@
         inp.addEventListener('input', () => {
           const { ex, set, field } = inp.dataset;
           draftSets[ex][Number(set)][field] = inp.value === '' ? '' : Number(inp.value);
+          saveDraftForWorkout(plan.id);
+        });
+      });
+
+      container.querySelectorAll('[data-toggle-ex]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const exId = btn.dataset.toggleEx;
+          draftDoneExercises[exId] = !draftDoneExercises[exId];
+          saveDraftForWorkout(plan.id);
+          renderExercises(plan);
+        });
+      });
+
+      container.querySelectorAll('.rest-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          startInlineRestTimer(btn.dataset.restKey, Number(btn.dataset.restSec) || 60);
         });
       });
     }
@@ -1058,15 +1209,18 @@
         exercises: plan.exercises.map((ex) => ({
           id: ex.id,
           name: ex.name,
+          done: Boolean(draftDoneExercises[ex.id]),
           sets: (draftSets[ex.id] || []).map((s) => ({
             kg: Number(s.kg) || 0,
-            reps: Number(s.reps) || 0,
-            rpe: Number(s.rpe) || 0
+            reps: Number(s.reps) || 0
           }))
         }))
       };
 
       state.workoutSessions.push(session);
+      markAgendaCompletedForDate(date);
+      clearDraftForWorkout(plan.id);
+      initDraftSets(plan, true);
       persistState();
 
       const totalSets = session.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0);
@@ -1078,13 +1232,14 @@
         exercicio: `${session.exercises.length} exercícios (máx ${maxLoad} kg)`,
         cargaOuPace: `${maxLoad} kg`,
         repsOuDuracao: `${totalSets} séries`,
-        rpeRir: 'RPE ~8',
+        rpeRir: '',
         observacoes: notes || 'Registrado via Web App'
       }, (msg) => updateSyncStatusUI(msg));
 
       document.getElementById('session-notes').value = '';
       showToast(`${plan.name} salvo no histórico!`);
       renderExercises(plan);
+      renderAgenda();
       handleFlushQueue(true);
     });
 
@@ -1109,6 +1264,7 @@
         rpe: Number(document.getElementById('run-rpe').value) || 6
       };
       state.runs.push(run);
+      markAgendaCompletedForDate(run.date);
       persistState();
 
       enqueueSheetRow({
@@ -1126,6 +1282,7 @@
       document.getElementById('run-date').value = '2026-12-30';
       document.getElementById('run-pace-preview').textContent = '--:-- /km';
       renderRuns();
+      renderAgenda();
       showToast('Corrida registrada!');
       handleFlushQueue(true);
     });
