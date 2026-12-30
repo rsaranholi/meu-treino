@@ -94,6 +94,7 @@
       <section id="sub-fichas" class="hidden rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
         <h2 class="text-sm font-bold text-white">Distribuição por Sessão / Ficha</h2>
         <div id="fichas-list" class="space-y-2"></div>
+        <svg id="chart-volume" viewBox="0 0 600 180" class="w-full h-44"></svg>
       </section>
 
       <!-- Sub-aba 3: Auditoria do Sheets -->
@@ -126,6 +127,50 @@
     let state = loadState();
     const msgEl = document.getElementById('sync-msg');
 
+    function renderVolumeSvg(sessions) {
+      const svg = document.getElementById('chart-volume');
+      if (!svg) return;
+
+      const points = (sessions || [])
+        .slice(-8)
+        .map((s) => {
+          let vol = 0;
+          for (const ex of s.exercises || []) {
+            if (ex.id === 'core_prancha') continue;
+            for (const st of ex.sets || []) {
+              vol += (Number(st.kg) || 0) * (Number(st.reps) || 0);
+            }
+          }
+          return {
+            label: String(s.date || '').slice(5) || 'Sessão',
+            vol: Math.round(vol)
+          };
+        });
+
+      if (!points.length || points.every((p) => p.vol === 0)) {
+        svg.innerHTML = '<text x="300" y="102" text-anchor="middle" fill="#94a3b8" font-size="13">Sem sessões com séries para plotar</text>';
+        return;
+      }
+
+      const maxVal = Math.max(...points.map((p) => p.vol), 1);
+      const barW = 520 / points.length;
+
+      svg.innerHTML = points
+        .map((p, i) => {
+          const h = Math.max(8, Math.round((p.vol / maxVal) * 115));
+          const x = 45 + i * barW + barW * 0.14;
+          const y = 152 - h;
+          const w = Math.max(16, barW * 0.72);
+          const cx = x + w / 2;
+          return `
+            <text x="${cx}" y="${y - 6}" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="600">${p.vol}</text>
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#38bdf8" opacity="0.9" />
+            <text x="${cx}" y="174" text-anchor="middle" fill="#94a3b8" font-size="11">${p.label}</text>
+          `;
+        })
+        .join('');
+    }
+       
     function computeVolume(sessions) {
       let total = 0;
       for (const s of sessions || []) {
@@ -241,6 +286,7 @@
     });
 
     renderAll();
+    renderVolumeSvg(state.workoutSessions);
   </script>
 </body>
 </html>
