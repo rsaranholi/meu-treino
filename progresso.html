@@ -1,1 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Progresso — Treino &amp; Corrida</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/30">
+  <!-- Cabeçalho Fixo -->
+  <header class="shrink-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-sky-400"></span>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Progresso &amp; Auditoria</h1>
+        </div>
+        <p class="text-xs text-slate-400">PRs · Volume por ficha · Corridas · Google Sheets</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="pull-btn" type="button" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 text-xs font-semibold text-sky-200 transition">
+          Puxar Sheets
+        </button>
+        <button id="flush-btn" type="button" class="px-3 py-2 rounded-xl bg-lime-500/20 hover:bg-lime-500/30 border border-lime-500/30 text-xs font-semibold text-lime-200 transition">
+          Enviar fila
+        </button>
+      </div>
+    </div>
+  </header>
 
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+    <div class="max-w-3xl mx-auto px-4 pt-4 pb-28 space-y-4">
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+          <p class="text-[11px] text-slate-400">Sessões força</p>
+          <p id="kpi-sessions" class="text-2xl font-extrabold text-white mt-1 tabular-nums">0</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+          <p class="text-[11px] text-slate-400">Volume (kg)</p>
+          <p id="kpi-volume" class="text-2xl font-extrabold text-lime-400 mt-1 tabular-nums">0</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+          <p class="text-[11px] text-slate-400">Distância (km)</p>
+          <p id="kpi-km" class="text-2xl font-extrabold text-sky-400 mt-1 tabular-nums">0</p>
+        </div>
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
+          <p class="text-[11px] text-slate-400">Fila pendente</p>
+          <p id="kpi-queue" class="text-2xl font-extrabold text-amber-300 mt-1 tabular-nums">0</p>
+        </div>
+      </div>
+
+      <!-- Sub-abas de Progresso -->
+      <div class="flex gap-2 overflow-x-auto no-scrollbar">
+        <button type="button" data-sub="prs" class="sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0">PRs &amp; Cargas</button>
+        <button type="button" data-sub="fichas" class="sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0">Volume por ficha</button>
+        <button type="button" data-sub="sheets" class="sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0">Linhas do Sheets</button>
+      </div>
+
+      <!-- Sub-aba 1: PRs por Exercício -->
+      <section id="sub-prs" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-white">Recordes (Maior Carga Registrada)</h2>
+          <span id="prs-status" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="prs-list" class="space-y-2"></div>
+      </section>
+
+      <!-- Sub-aba 2: Volume por Ficha -->
+      <section id="sub-fichas" class="hidden rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white">Distribuição por Sessão / Ficha</h2>
+        <div id="fichas-list" class="space-y-2"></div>
+      </section>
+
+      <!-- Sub-aba 3: Auditoria do Sheets -->
+      <section id="sub-sheets" class="hidden rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">Histórico Bruto (Google Sheets)</h2>
+          <span id="sheets-count" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+        </div>
+        <div id="sheets-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+      </section>
+
+      <p id="sync-msg" class="text-xs text-slate-400"></p>
+    </div>
+  </main>
+
+  <!-- Barra de Navegação Inferior Fixa -->
+  <nav class="fixed bottom-0 inset-x-0 w-full shrink-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 px-2 py-1.5">
+      <a href="./index.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">Treino</a>
+      <a href="./index.html#corridas" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">Corridas</a>
+      <a href="./index.html#agenda" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">Agenda</a>
+      <a href="./progresso.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">Progresso</a>
+    </div>
+  </nav>
+
+  <script type="module">
+    import { loadState, loadSyncQueue, normalizeSheetDate } from './js/app-storage.js';
+    import { pullFromAppsScript, flushSyncQueue } from './js/app-sync.js';
+
+    let state = loadState();
+    const msgEl = document.getElementById('sync-msg');
+
+    function computeVolume(sessions) {
+      let total = 0;
+      for (const s of sessions || []) {
+        for (const ex of s.exercises || []) {
+          if (ex.id === 'core_prancha') continue;
+          for (const st of ex.sets || []) {
+            total += (Number(st.kg) || 0) * (Number(st.reps) || 0);
+          }
+        }
+      }
+      return Math.round(total);
+    }
+
+    function computePRs(sessions) {
+      const map = new Map();
+      for (const s of sessions || []) {
+        for (const ex of s.exercises || []) {
+          const maxKg = Math.max(0, ...(ex.sets || []).map((st) => Number(st.kg) || 0));
+          if (maxKg <= 0) continue;
+          const prev = map.get(ex.id);
+          if (!prev || maxKg > prev.kg) {
+            map.set(ex.id, { name: ex.name, kg: maxKg, date: s.date });
+          }
+        }
+      }
+      return [...map.values()].sort((a, b) => b.kg - a.kg);
+    }
+
+    function renderAll() {
+      const queue = loadSyncQueue();
+      const totalKm = (state.runs || []).reduce((acc, r) => acc + (Number(r.distanceKm) || 0), 0);
+
+      document.getElementById('kpi-sessions').textContent = (state.workoutSessions || []).length;
+      document.getElementById('kpi-volume').textContent = computeVolume(state.workoutSessions).toLocaleString('pt-BR');
+      document.getElementById('kpi-km').textContent = totalKm.toFixed(1);
+      document.getElementById('kpi-queue').textContent = queue.length;
+
+      // PRs
+      const prs = computePRs(state.workoutSessions);
+      const prsList = document.getElementById('prs-list');
+      document.getElementById('prs-status').textContent = prs.length ? `${prs.length} exercícios` : 'Sem cargas detalhadas';
+      prsList.innerHTML = prs.length
+        ? prs.map((p) => `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
+              <div>
+                <p class="font-bold text-white text-sm">${p.name}</p>
+                <p class="text-slate-400">${p.date}</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-lime-500/15 text-lime-300 font-extrabold text-sm">${p.kg} kg</span>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400">Registre uma sessão de força no Treino para calcular PRs automáticos.</p>';
+
+      // Fichas
+      const byWorkout = new Map();
+      for (const s of state.workoutSessions || []) {
+        const key = s.workoutName || 'Sessão';
+        byWorkout.set(key, (byWorkout.get(key) || 0) + 1);
+      }
+      const fichasList = document.getElementById('fichas-list');
+      fichasList.innerHTML = byWorkout.size
+        ? [...byWorkout.entries()].map(([name, count]) => `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-sm">
+              <span class="font-semibold text-white">${name}</span>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300">${count} sessão(ões)</span>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400">Nenhuma sessão registrada ainda.</p>';
+
+      // Sheets
+      const rows = state.sheetRows || [];
+      document.getElementById('sheets-count').textContent = `${rows.length} linhas`;
+      document.getElementById('sheets-list').innerHTML = rows.length
+        ? [...rows].reverse().slice(0, 50).map((r) => `
+            <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
+              <div class="flex justify-between text-slate-400">
+                <span>${normalizeSheetDate(r.data) || r.data || ''}</span>
+                <span>${r.sessao || ''}</span>
+              </div>
+              <p class="text-white font-semibold mt-0.5">${r.exercicio || ''}</p>
+              <p class="text-slate-400">${r.cargaOuPace || ''} · ${r.repsOuDuracao || ''} ${r.rpeRir ? '· ' + r.rpeRir : ''}</p>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400">Toque em "Puxar Sheets" para carregar as linhas da planilha.</p>';
+    }
+
+    document.querySelectorAll('.sub-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.sub;
+        ['prs', 'fichas', 'sheets'].forEach((s) => {
+          document.getElementById(`sub-${s}`).classList.toggle('hidden', s !== target);
+        });
+        document.querySelectorAll('.sub-btn').forEach((b) => {
+          const active = b.dataset.sub === target;
+          b.className = active
+            ? 'sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0'
+            : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
+        });
+      });
+    });
+
+    document.getElementById('pull-btn').addEventListener('click', async () => {
+      const res = await pullFromAppsScript(state, (t) => { msgEl.textContent = t; });
+      if (!res.ok) msgEl.textContent = res.error || 'Falha ao puxar do Sheets.';
+      state = loadState();
+      renderAll();
+    });
+
+    document.getElementById('flush-btn').addEventListener('click', async () => {
+      await flushSyncQueue(state, (t) => { msgEl.textContent = t; });
+      state = loadState();
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
