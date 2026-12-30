@@ -66,3 +66,79 @@ html:not(.dark) select {
   color: #0f172a;
   border-color: #cbd5e1;
 }
+
+/* Contraste de badges, timers e checks no modo claro */
+html:not(.dark) .week-status-btn.bg-lime-500\/20 {
+  background-color: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+
+html:not(.dark) .week-status-btn.bg-sky-500\/20 {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #075985;
+}
+
+html:not(.dark) .week-status-btn.bg-rose-500\/20 {
+  background-color: #ffe4e6;
+  border-color: #e11d48;
+  color: #9f1239;
+}
+
+html:not(.dark) .week-status-btn.bg-slate-800 {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+  color: #334155;
+}
+
+html:not(.dark) .timer-preset,
+html:not(.dark) #timer-reset-btn {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html:not(.dark) .timer-preset:hover,
+html:not(.dark) #timer-reset-btn:hover {
+  border-color: #0284c7;
+  background-color: #e0f2fe;
+}
+
+html:not(.dark) #timer-stopwatch-btn {
+  background-color: #e0e7ff;
+  border-color: #6366f1;
+  color: #3730a3;
+}
+
+html:not(.dark) .rest-btn {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0369a1;
+}
+
+html:not(.dark) .rest-btn.bg-sky-500\/25 {
+  background-color: #bae6fd;
+  border-color: #0284c7;
+  color: #0c4a6e;
+}
+
+html:not(.dark) [data-toggle-ex].bg-lime-400\/20 {
+  background-color: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+
+html:not(.dark) [data-toggle-ex]:not(.bg-lime-400\/20) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html:not(.dark) #timer-mode-badge,
+html:not(.dark) #runs-count-badge,
+html:not(.dark) #sync-queue-badge {
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
