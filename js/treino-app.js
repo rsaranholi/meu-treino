@@ -2,15 +2,10 @@ import {
   createSeedData,
   loadState,
   saveState,
-  loadSyncQueue
+  loadSyncQueue,
+  saveSyncQueue
 } from './app-storage.js';
-import {
-  enqueueSheetRow,
-  deleteSheetRowOnServer,
-  testAppsScriptConnection,
-  pullFromAppsScript,
-  flushSyncQueue
-} from './app-sync.js';
+import * as appSync from './app-sync.js';
 
 const DRAFT_STORAGE_KEY = 'treino_corrida_draft_v1';
 
@@ -122,6 +117,29 @@ let timerSeconds = 90;
 let timerMode = 'countdown';
 let timerInterval = null;
 
+function enqueueSheetRowSafe(row, onStatus) {
+  if (typeof appSync.enqueueSheetRow === 'function') {
+    return appSync.enqueueSheetRow(row, onStatus);
+  }
+  const queue = loadSyncQueue();
+  queue.push({
+    id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toISOString(),
+    payload: row
+  });
+  saveSyncQueue(queue);
+  if (typeof onStatus === 'function') {
+    onStatus(`Na fila (${queue.length} pendente(s)).`);
+  }
+}
+
+function deleteSheetRowSafe(syncConfig, rowIndex) {
+  if (typeof appSync.deleteSheetRowOnServer === 'function') {
+    return appSync.deleteSheetRowOnServer(syncConfig, rowIndex);
+  }
+  return Promise.resolve({ ok: false, skipped: true });
+}
+
 function persistState() {
   try {
     saveState(state);
@@ -229,10 +247,14 @@ async function handleTestSync() {
     updateSyncStatusUI('Sem conexão com a internet no momento.');
     return;
   }
+  if (typeof appSync.testAppsScriptConnection !== 'function') {
+    updateSyncStatusUI('Teste GET indisponível neste app-sync.js.');
+    return;
+  }
   isSyncing = true;
   updateSyncStatusUI('Testando conexão GET...');
   try {
-    const data = await testAppsScriptConnection(state.syncConfig);
+    const data = await appSync.testAppsScriptConnection(state.syncConfig);
     isSyncing = false;
     if (data && data.ok) {
       state.syncConfig.lastStatus = 'Conectado';
@@ -254,10 +276,11 @@ async function handleTestSync() {
 async function handlePullSync(silent = false) {
   const { endpointUrl, token } = state.syncConfig || {};
   if (!endpointUrl || !token || !navigator.onLine) return;
+  if (typeof appSync.pullFromAppsScript !== 'function') return;
   isSyncing = true;
   updateSyncStatusUI('Puxando histórico da planilha...');
   try {
-    const res = await pullFromAppsScript(state, (msg) => updateSyncStatusUI(msg));
+    const res = await appSync.pullFromAppsScript(state, (msg) => updateSyncStatusUI(msg));
     isSyncing = false;
     state = loadState();
     if (res.ok) {
@@ -284,6 +307,7 @@ async function handleFlushQueue(silent = false) {
     updateSyncStatusUI('Offline: itens permanecem na fila pendingSync.');
     return;
   }
+  if (typeof appSync.flushSyncQueue !== 'function') return;
   syncQueue = loadSyncQueue();
   if (!syncQueue.length) {
     updateSyncStatusUI('Nenhuma pendência na fila.');
@@ -291,12 +315,12 @@ async function handleFlushQueue(silent = false) {
   }
   isSyncing = true;
   updateSyncStatusUI(`Enviando ${syncQueue.length} pendência(s)...`);
-  const res = await flushSyncQueue(state, (msg) => updateSyncStatusUI(msg));
+  const res = await appSync.flushSyncQueue(state, (msg) => updateSyncStatusUI(msg));
   syncQueue = loadSyncQueue();
   state = loadState();
   isSyncing = false;
   updateSyncStatusUI();
-  if (!silent && res.sentCount > 0) showToast(`${res.sentCount} registro(s) sincronizado(s)!`);
+  if (!silent && res?.sentCount > 0) showToast(`${res.sentCount} registro(s) sincronizado(s)!`);
 }
 
 function applyTheme() {
@@ -730,8 +754,8 @@ function renderRuns() {
       if (runObj) {
         const key = runObj.sheetKey || `${runObj.date}|${runObj.type}|${runObj.distanceKm}|${runObj.durationMin}`;
         state.deletedSheetRunKeys = Array.from(new Set([...(state.deletedSheetRunKeys || []), key]));
-        if (runObj.rowIndex && typeof deleteSheetRowOnServer === 'function') {
-          deleteSheetRowOnServer(state.syncConfig, runObj.rowIndex);
+        if (runObj.rowIndex) {
+          deleteSheetRowSafe(state.syncConfig, runObj.rowIndex);
         }
       }
       state.runs = state.runs.filter((r) => r.id !== targetId);
@@ -886,7 +910,7 @@ function bindEvents() {
 
     const totalSets = session.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0);
     const maxLoad = Math.max(0, ...session.exercises.flatMap((ex) => (ex.sets || []).map((st) => Number(st.kg) || 0)));
-    enqueueSheetRow({
+    enqueueSheetRowSafe({
       data: session.date,
       semana: 'Transição/Base',
       sessao: plan.name,
@@ -929,7 +953,7 @@ function bindEvents() {
     markAgendaCompletedForDate(run.date);
     persistState();
 
-    enqueueSheetRow({
+    enqueueSheetRowSafe({
       data: run.date,
       semana: 'Transição/Base',
       sessao: 'Corrida de Rua',
