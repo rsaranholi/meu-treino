@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#020617" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23a3e635'/></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./css/style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -34,25 +35,6 @@
       }
     };
   </script>
-  <style>
-    /* Ajustes finos de rolagem e layout congelado (topo e rodapé fixos) */
-    html, body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      margin: 0;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      opacity: 0.6;
-    }
-  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/30">
   <!-- Toast / Mensagem de feedback sem alert() -->
