@@ -117,12 +117,41 @@
     </div>
   </nav>
 
-  <script type="module">
-    import { loadState, loadSyncQueue } from './js/app-storage.js';
-    import { pullFromAppsScript, flushSyncQueue } from './js/app-sync.js';
+<script type="module">
+    import { loadState, loadSyncQueue, saveSyncQueue } from './js/app-storage.js';
+    import * as appSync from './js/app-sync.js';
 
-    let state = loadState();
+    let state = loadState() || { workoutSessions: [], runs: [], syncConfig: {} };
+    state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+    state.runs = Array.isArray(state.runs) ? state.runs : [];
+
     const msgEl = document.getElementById('sync-msg');
+
+    async function pullSafe(currentState, onStatus) {
+      if (typeof appSync.pullFromAppsScript === 'function') {
+        return appSync.pullFromAppsScript(currentState, onStatus);
+      }
+      if (typeof onStatus === 'function') {
+        onStatus('Pull indisponível neste app-sync.js.');
+      }
+      return { ok: false, error: 'pullFromAppsScript não exportado' };
+    }
+
+    async function flushSafe(currentState, onStatus) {
+      if (typeof appSync.flushSyncQueue === 'function') {
+        return appSync.flushSyncQueue(currentState, onStatus);
+      }
+      const queue = loadSyncQueue();
+      if (!queue.length) {
+        if (typeof onStatus === 'function') onStatus('Nenhuma pendência na fila.');
+        return { ok: true, sentCount: 0 };
+      }
+      if (typeof onStatus === 'function') {
+        onStatus(`Envio automático indisponível (${queue.length} na fila).`);
+      }
+      saveSyncQueue(queue);
+      return { ok: false, sentCount: 0 };
+    }
 
     function shortWorkoutLabel(name) {
       const n = String(name || '').toLowerCase();
@@ -231,7 +260,6 @@
       document.getElementById('kpi-km').textContent = totalKm.toFixed(1);
       document.getElementById('kpi-queue').textContent = queue.length;
 
-      // PRs
       const prs = computePRs(state.workoutSessions);
       const prsList = document.getElementById('prs-list');
       document.getElementById('prs-status').textContent = prs.length ? `${prs.length} exercícios` : 'Sem cargas detalhadas';
@@ -247,7 +275,6 @@
           `).join('')
         : '<p class="text-xs text-slate-400">Registre uma sessão de força no Treino para calcular PRs automáticos.</p>';
 
-      // Fichas
       const byWorkout = new Map();
       for (const s of state.workoutSessions || []) {
         const key = s.workoutName || 'Sessão';
@@ -283,24 +310,37 @@
     });
 
     document.getElementById('pull-btn').addEventListener('click', async () => {
-      const res = await pullFromAppsScript(state, (t) => { msgEl.textContent = t; });
-      if (!res.ok) msgEl.textContent = res.error || 'Falha ao puxar do Sheets.';
-      state = loadState();
+      const res = await pullSafe(state, (t) => { msgEl.textContent = t; });
+      if (!res?.ok) msgEl.textContent = res?.error || 'Falha ao puxar do Sheets.';
+      state = loadState() || state;
+      state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+      state.runs = Array.isArray(state.runs) ? state.runs : [];
       renderAll();
     });
 
     document.getElementById('flush-btn').addEventListener('click', async () => {
-      await flushSyncQueue(state, (t) => { msgEl.textContent = t; });
-      state = loadState();
+      await flushSafe(state, (t) => { msgEl.textContent = t; });
+      state = loadState() || state;
+      state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+      state.runs = Array.isArray(state.runs) ? state.runs : [];
       renderAll();
     });
 
     renderAll();
+
     if (navigator.onLine && state.syncConfig?.endpointUrl && state.syncConfig?.token) {
-      pullFromAppsScript(state, (t) => { msgEl.textContent = t; }).then(() => {
-        state = loadState();
-        renderAll();
-      });
+      pullSafe(state, (t) => { msgEl.textContent = t; })
+        .then((res) => {
+          if (res && res.ok === false) msgEl.textContent = res.error || 'Falha ao puxar do Sheets.';
+          state = loadState() || state;
+          state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+          state.runs = Array.isArray(state.runs) ? state.runs : [];
+          renderAll();
+        })
+        .catch((err) => {
+          msgEl.textContent = `Erro no pull: ${String(err)}`;
+          renderAll();
+        });
     }
   </script>
 </body>
