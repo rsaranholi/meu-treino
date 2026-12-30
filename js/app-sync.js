@@ -136,3 +136,24 @@ export async function pullFromAppsScript(currentState, onStatus) {
 
   return { ok: true, rows };
 }
+
+export async function deleteSheetRowOnServer(syncConfig, rowIndex) {
+  const endpointUrl = syncConfig?.endpointUrl;
+  const token = syncConfig?.token;
+  if (!endpointUrl || !token || !rowIndex) return { ok: false, skipped: true };
+
+  try {
+    const resp = await fetch(endpointUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token,
+        action: 'deleteRow',
+        rowIndex
+      })
+    });
+    return await resp.json();
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
