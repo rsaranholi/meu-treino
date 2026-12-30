@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Progresso — Treino &amp; Corrida</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23a3e635'/></svg>" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#020617" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23a3e635'/></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -36,9 +38,9 @@
       <div>
         <div class="flex items-center gap-2">
           <span class="inline-flex h-2.5 w-2.5 rounded-full bg-sky-400"></span>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Progresso &amp; Auditoria</h1>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Progresso</h1>
         </div>
-        <p class="text-xs text-slate-400">PRs · Volume por ficha · Corridas · Google Sheets</p>
+        <p class="text-xs text-slate-400">PRs · Volume por ficha · Corridas</p>
       </div>
       <div class="flex items-center gap-2">
         <button id="pull-btn" type="button" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 text-xs font-semibold text-sky-200 transition">
@@ -78,7 +80,6 @@
       <div class="flex gap-2 overflow-x-auto no-scrollbar">
         <button type="button" data-sub="prs" class="sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0">PRs &amp; Cargas</button>
         <button type="button" data-sub="fichas" class="sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0">Volume por ficha</button>
-        <button type="button" data-sub="sheets" class="sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0">Linhas do Sheets</button>
       </div>
 
       <!-- Sub-aba 1: PRs por Exercício -->
@@ -92,21 +93,17 @@
 
       <!-- Sub-aba 2: Volume por Ficha -->
       <section id="sub-fichas" class="hidden rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
-        <h2 class="text-sm font-bold text-white">Distribuição por Sessão / Ficha</h2>
-        <div id="fichas-list" class="space-y-2"></div>
-        <svg id="chart-volume" viewBox="0 0 600 180" class="w-full h-44"></svg>
-      </section>
-
-      <!-- Sub-aba 3: Auditoria do Sheets -->
-      <section id="sub-sheets" class="hidden rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-white">Histórico Bruto (Google Sheets)</h2>
-          <span id="sheets-count" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-white">Volume por Sessão</h2>
+          <span class="text-[11px] text-slate-400">Últimas 8 sessões (kg)</span>
         </div>
-        <div id="sheets-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800/90 p-2.5">
+          <svg id="chart-volume" viewBox="0 0 600 200" class="w-full h-48"></svg>
+        </div>
+        <div id="fichas-list" class="space-y-2"></div>
       </section>
 
-      <p id="sync-msg" class="text-xs text-slate-400"></p>
+      <p id="sync-msg" class="text-xs text-slate-400 min-h-[1rem]"></p>
     </div>
   </main>
 
@@ -121,18 +118,26 @@
   </nav>
 
   <script type="module">
-    import { loadState, loadSyncQueue, normalizeSheetDate } from './js/app-storage.js';
+    import { loadState, loadSyncQueue } from './js/app-storage.js';
     import { pullFromAppsScript, flushSyncQueue } from './js/app-sync.js';
 
     let state = loadState();
     const msgEl = document.getElementById('sync-msg');
+
+    function shortWorkoutLabel(name) {
+      const n = String(name || '').toLowerCase();
+      if (n.includes('superior a')) return 'Sup A';
+      if (n.includes('inferior a')) return 'Inf A';
+      if (n.includes('superior b')) return 'Sup B';
+      if (n.includes('inferior b')) return 'Inf B';
+      return String(name || 'Treino').slice(0, 6);
+    }
 
     function renderVolumeSvg(sessions) {
       const svg = document.getElementById('chart-volume');
       if (!svg) return;
 
       const points = (sessions || [])
-        .slice(-8)
         .map((s) => {
           let vol = 0;
           for (const ex of s.exercises || []) {
@@ -141,36 +146,54 @@
               vol += (Number(st.kg) || 0) * (Number(st.reps) || 0);
             }
           }
+          const dateShort = String(s.date || '').slice(5).split('-').reverse().join('/');
           return {
-            label: String(s.date || '').slice(5) || 'Sessão',
+            label: dateShort || 'Sessão',
+            subLabel: shortWorkoutLabel(s.workoutName),
             vol: Math.round(vol)
           };
-        });
+        })
+        .filter((p) => p.vol > 0)
+        .slice(-8);
 
-      if (!points.length || points.every((p) => p.vol === 0)) {
-        svg.innerHTML = '<text x="300" y="102" text-anchor="middle" fill="#94a3b8" font-size="13">Sem sessões com séries para plotar</text>';
+      if (!points.length) {
+        svg.innerHTML = '<text x="300" y="106" text-anchor="middle" fill="#94a3b8" font-size="13">Sem sessões com séries detalhadas para plotar</text>';
         return;
       }
 
       const maxVal = Math.max(...points.map((p) => p.vol), 1);
-      const barW = 520 / points.length;
+      const areaWidth = 520;
+      const barStep = areaWidth / points.length;
+      const gridLines = [0.25, 0.5, 0.75, 1]
+        .map((ratio) => {
+          const y = 148 - Math.round(ratio * 112);
+          return `<line x1="40" y1="${y}" x2="565" y2="${y}" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4" />`;
+        })
+        .join('');
 
-      svg.innerHTML = points
+      const bars = points
         .map((p, i) => {
-          const h = Math.max(8, Math.round((p.vol / maxVal) * 115));
-          const x = 45 + i * barW + barW * 0.14;
-          const y = 152 - h;
-          const w = Math.max(16, barW * 0.72);
+          const h = Math.max(10, Math.round((p.vol / maxVal) * 112));
+          const w = Math.min(48, Math.max(18, barStep * 0.65));
+          const x = 40 + i * barStep + (barStep - w) / 2;
+          const y = 148 - h;
           const cx = x + w / 2;
           return `
-            <text x="${cx}" y="${y - 6}" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="600">${p.vol}</text>
-            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#38bdf8" opacity="0.9" />
-            <text x="${cx}" y="174" text-anchor="middle" fill="#94a3b8" font-size="11">${p.label}</text>
+            <text x="${cx}" y="${y - 7}" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">${p.vol.toLocaleString('pt-BR')}</text>
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#38bdf8" opacity="0.92" />
+            <text x="${cx}" y="168" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="600">${p.subLabel}</text>
+            <text x="${cx}" y="184" text-anchor="middle" fill="#64748b" font-size="10">${p.label}</text>
           `;
         })
         .join('');
+
+      svg.innerHTML = `
+        ${gridLines}
+        <line x1="40" y1="148" x2="565" y2="148" stroke="#334155" stroke-width="1.5" />
+        ${bars}
+      `;
     }
-       
+
     function computeVolume(sessions) {
       let total = 0;
       for (const s of sessions || []) {
@@ -240,27 +263,13 @@
           `).join('')
         : '<p class="text-xs text-slate-400">Nenhuma sessão registrada ainda.</p>';
 
-      // Sheets
-      const rows = state.sheetRows || [];
-      document.getElementById('sheets-count').textContent = `${rows.length} linhas`;
-      document.getElementById('sheets-list').innerHTML = rows.length
-        ? [...rows].reverse().slice(0, 50).map((r) => `
-            <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
-              <div class="flex justify-between text-slate-400">
-                <span>${normalizeSheetDate(r.data) || r.data || ''}</span>
-                <span>${r.sessao || ''}</span>
-              </div>
-              <p class="text-white font-semibold mt-0.5">${r.exercicio || ''}</p>
-              <p class="text-slate-400">${r.cargaOuPace || ''} · ${r.repsOuDuracao || ''} ${r.rpeRir ? '· ' + r.rpeRir : ''}</p>
-            </div>
-          `).join('')
-        : '<p class="text-xs text-slate-400">Toque em "Puxar Sheets" para carregar as linhas da planilha.</p>';
+      renderVolumeSvg(state.workoutSessions);
     }
 
     document.querySelectorAll('.sub-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.sub;
-        ['prs', 'fichas', 'sheets'].forEach((s) => {
+        ['prs', 'fichas'].forEach((s) => {
           document.getElementById(`sub-${s}`).classList.toggle('hidden', s !== target);
         });
         document.querySelectorAll('.sub-btn').forEach((b) => {
@@ -269,6 +278,7 @@
             ? 'sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0'
             : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
         });
+        if (target === 'fichas') renderVolumeSvg(state.workoutSessions);
       });
     });
 
@@ -286,7 +296,12 @@
     });
 
     renderAll();
-    renderVolumeSvg(state.workoutSessions);
+    if (navigator.onLine && state.syncConfig?.endpointUrl && state.syncConfig?.token) {
+      pullFromAppsScript(state, (t) => { msgEl.textContent = t; }).then(() => {
+        state = loadState();
+        renderAll();
+      });
+    }
   </script>
 </body>
 </html>
