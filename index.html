@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Treino & Corrida — Upper/Lower</title>
+  <title>Treino &amp; Corrida — Upper/Lower</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -150,10 +150,8 @@
     <div class="max-w-3xl mx-auto px-4 pt-4 pb-28 space-y-4">
       <!-- ABA 1: TREINO -->
       <section id="tab-treino" class="space-y-4">
-        <!-- Seletor de Ficha Upper/Lower -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="workout-selector"></div>
 
-        <!-- Timer Rápido de Descanso / Cronômetro Integrado -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -177,7 +175,6 @@
           </div>
         </div>
 
-        <!-- Checklist de Mobilidade Pré-Treino -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
           <div class="flex items-center justify-between">
             <div>
@@ -189,10 +186,8 @@
           <div id="mobility-list" class="space-y-2"></div>
         </div>
 
-        <!-- Lista de Exercícios -->
         <div id="exercises-container" class="space-y-3"></div>
 
-        <!-- Salvar Sessão -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -212,10 +207,8 @@
 
       <!-- ABA 2: CORRIDAS -->
       <section id="tab-corridas" class="hidden space-y-4">
-        <!-- Alerta de Recuperação para Inferior -->
         <div id="recovery-alert" class="rounded-2xl border p-4 text-sm"></div>
 
-        <!-- Formulário Rápido de Corrida -->
         <form id="run-form" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
           <div class="flex items-center justify-between">
             <h2 class="text-base font-bold text-white">Registrar Corrida de Rua</h2>
@@ -258,7 +251,6 @@
           </button>
         </form>
 
-        <!-- Histórico Recente de Corridas -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-white">Histórico de Corridas</h3>
@@ -270,7 +262,6 @@
 
       <!-- ABA 3: AGENDA -->
       <section id="tab-agenda" class="hidden space-y-4">
-        <!-- Semana de Transição -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -282,7 +273,6 @@
           <div id="transition-week-list" class="space-y-2"></div>
         </div>
 
-        <!-- Semana Padrão Recorrente -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
           <div>
             <h2 class="text-base font-bold text-white">Semana Padrão Recorrente</h2>
@@ -291,7 +281,6 @@
           <div id="standard-week-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
-        <!-- Resumo de Diretrizes -->
         <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
           <h3 class="text-sm font-bold text-white">Diretrizes de Recomposição &amp; Recuperação</h3>
           <ul class="text-xs sm:text-sm text-slate-300 space-y-2 leading-relaxed">
@@ -310,71 +299,11 @@
           </ul>
         </div>
       </section>
-
-      <!-- ABA 4: PROGRESSO -->
-      <section id="tab-progresso" class="hidden space-y-4">
-        <!-- Contadores Automáticos -->
-        <div class="grid grid-cols-3 gap-2.5">
-          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
-            <p class="text-[11px] text-slate-400 font-medium">Sessões força</p>
-            <p id="stat-sessions" class="text-2xl font-extrabold text-white mt-1 tabular-nums">0</p>
-          </div>
-          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
-            <p class="text-[11px] text-slate-400 font-medium">Corridas</p>
-            <p id="stat-runs" class="text-2xl font-extrabold text-sky-400 mt-1 tabular-nums">0</p>
-          </div>
-          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5">
-            <p class="text-[11px] text-slate-400 font-medium">Volume (kg)</p>
-            <p id="stat-volume" class="text-2xl font-extrabold text-lime-400 mt-1 tabular-nums">0</p>
-          </div>
-        </div>
-
-        <!-- Filtro por Exercício -->
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 class="text-sm font-bold text-white">Evolução por Exercício</h2>
-            <select id="exercise-filter" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"></select>
-          </div>
-          <div id="exercise-progress-chart" class="space-y-2"></div>
-        </div>
-
-        <!-- Histórico Unificado (Sheets + Cache Local) -->
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-white">Histórico Unificado</h3>
-              <p class="text-xs text-slate-400">Registros do Google Sheets + cache local do aparelho</p>
-            </div>
-            <span id="unified-count-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0 itens</span>
-          </div>
-          <div id="unified-history-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
-        </div>
-
-        <!-- Backup, Exportação & Reset -->
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
-          <h3 class="text-sm font-bold text-white">Dados, Backup &amp; Portabilidade</h3>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button id="export-csv-btn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-700 transition">
-              Exportar CSV
-            </button>
-            <button id="export-json-btn" type="button" class="py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-xs font-semibold border border-sky-500/30 transition">
-              Backup JSON
-            </button>
-            <label class="py-2.5 px-3 rounded-xl bg-lime-500/15 hover:bg-lime-500/25 text-lime-300 text-xs font-semibold border border-lime-500/30 text-center cursor-pointer transition">
-              Importar JSON
-              <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
-            </label>
-            <button id="reset-demo-btn" type="button" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold border border-rose-500/30 transition">
-              Limpar cache
-            </button>
-          </div>
-        </div>
-      </section>
     </div>
   </main>
 
   <!-- Barra de Navegação Inferior Fixa -->
-<nav class="fixed bottom-0 inset-x-0 w-full shrink-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
+  <nav class="fixed bottom-0 inset-x-0 w-full shrink-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
     <div class="max-w-3xl mx-auto grid grid-cols-4 px-2 py-1.5">
       <button type="button" data-tab="treino" class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -404,7 +333,21 @@
     </div>
   </nav>
 
-  <script>
+  <script type="module">
+    import {
+      createSeedData,
+      loadState,
+      saveState,
+      loadSyncQueue
+    } from './js/app-storage.js';
+    import {
+      enqueueSheetRow,
+      deleteSheetRowOnServer,
+      testAppsScriptConnection,
+      pullFromAppsScript,
+      flushSyncQueue
+    } from './js/app-sync.js';
+
     const WORKOUT_PLANS = {
       supA: {
         id: 'supA',
@@ -502,86 +445,36 @@
     ];
 
     const STATUS_CYCLE = ['Concluído', 'Pendente', 'Ajustado', 'Pulado'];
-    const STORAGE_KEY = 'treino_corrida_upper_lower_v1';
-    const SYNC_QUEUE_KEY = 'treino_corrida_pending_sync_v1';
-
-    function createSeedData() {
-      return {
-        theme: 'dark',
-        activeWorkout: 'infA',
-        mobilityChecks: {},
-        deletedSheetRunKeys: [],
-        syncConfig: {
-          endpointUrl: '',
-          token: '',
-          lastSyncAt: null,
-          lastStatus: 'Não configurado'
-        },
-        sheetRows: [],
-        workoutSessions: [],
-        runs: [],
-        transitionWeek: [
-          { date: '2026-12-29', day: 'Terça', title: 'Supino, tríceps, ombros + 15 min bike', kind: 'Força', status: 'Concluído' },
-          { date: '2026-12-30', day: 'Quarta', title: 'Inferior A + Mobilidade', kind: 'Força', status: 'Pendente' },
-          { date: '2026-12-31', day: 'Quinta', title: 'Corrida Z2', kind: 'Cardio', status: 'Pendente' },
-          { date: '2027-01-01', day: 'Sexta', title: 'Superior B', kind: 'Força', status: 'Pendente' },
-          { date: '2027-01-02', day: 'Sábado', title: 'Inferior B', kind: 'Força', status: 'Pendente' },
-          { date: '2027-01-03', day: 'Domingo', title: 'Descanso', kind: 'Recovery', status: 'Pendente' }
-        ]
-      };
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return createSeedData();
-        const parsed = JSON.parse(raw);
-        const seed = createSeedData();
-        return {
-          ...seed,
-          ...parsed,
-          deletedSheetRunKeys: Array.isArray(parsed.deletedSheetRunKeys) ? parsed.deletedSheetRunKeys : [],
-          syncConfig: { ...seed.syncConfig, ...(parsed.syncConfig || {}) }
-        };
-      } catch (err) {
-        console.error('Erro ao carregar localStorage:', err);
-        return createSeedData();
-      }
-    }
-
-    function loadSyncQueue() {
-      try {
-        return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
-      } catch {
-        return [];
-      }
-    }
-
-    function saveSyncQueue(queue) {
-      try {
-        localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
-      } catch (err) {
-        console.error('Erro ao salvar fila offline:', err);
-      }
-    }
 
     let state = loadState();
     let syncQueue = loadSyncQueue();
     let draftSets = {};
     let isSyncing = false;
+    let timerSeconds = 90;
+    let timerMode = 'countdown';
+    let timerInterval = null;
 
-    function saveState() {
+    function persistState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (err) {
+        saveState(state);
+      } catch {
         showToast('Erro ao salvar localmente.');
       }
     }
 
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
     function updateSyncStatusUI(customMsg) {
+      syncQueue = loadSyncQueue();
       const online = navigator.onLine;
       const pending = syncQueue.length;
-      const configured = Boolean(state.syncConfig.endpointUrl && state.syncConfig.token);
+      const configured = Boolean(state.syncConfig?.endpointUrl && state.syncConfig?.token);
 
       const dot = document.getElementById('sync-header-dot');
       const label = document.getElementById('sync-header-label');
@@ -607,197 +500,63 @@
           ? 'px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-300 border border-lime-500/30 font-semibold'
           : 'px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold';
       }
-      if (queueBadge) {
-        queueBadge.textContent = `${pending} pendentes`;
-      }
+      if (queueBadge) queueBadge.textContent = `${pending} pendentes`;
       if (statusText) {
         if (isSyncing) statusText.textContent = 'Sincronizando...';
         else if (!configured) statusText.textContent = 'Configure URL e Token';
         else if (pending > 0) statusText.textContent = 'Aguardando envio';
         else statusText.textContent = state.syncConfig.lastStatus || 'Sincronizado';
       }
-      if (customMsg && lastMsg) {
-        lastMsg.textContent = customMsg;
-      }
+      if (customMsg && lastMsg) lastMsg.textContent = customMsg;
     }
 
-    function enqueueSheetRow(item) {
-      syncQueue.push({
-        id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        item
-      });
-      saveSyncQueue(syncQueue);
-      updateSyncStatusUI(`Item adicionado à fila offline (${syncQueue.length} pendentes).`);
-    }
-
-    function normalizeSheetDate(raw) {
-      const s = String(raw || '').trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-      const dmy = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-      if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
-      const d = new Date(s);
-      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-      return '';
-    }
-
-    function syncRunsFromSheetRows(rows) {
-      if (!Array.isArray(rows)) return;
-      const deletedSet = new Set(state.deletedSheetRunKeys || []);
-      let changed = false;
-
-      rows.forEach((r) => {
-        const sessao = String(r.sessao || '').toLowerCase();
-        if (!sessao.includes('corrida')) return;
-
-        const date = normalizeSheetDate(r.data);
-        const type = String(r.exercicio || 'Z2 Leve').trim();
-        const detail = String(r.repsOuDuracao || '');
-        const kmMatch = detail.match(/([\d.,]+)\s*km/i);
-        const minMatch = detail.match(/([\d.,]+)\s*min/i);
-        const distanceKm = kmMatch ? Number(kmMatch[1].replace(',', '.')) : 0;
-        const durationMin = minMatch ? Number(minMatch[1].replace(',', '.')) : 0;
-        const rpeMatch = String(r.rpeRir || '').match(/([\d.,]+)/);
-        const rpe = rpeMatch ? Number(rpeMatch[1].replace(',', '.')) : 6;
-
-        if (!date || (!distanceKm && !durationMin)) return;
-
-        const runKey = `${date}|${type}|${distanceKm}|${durationMin}`;
-        if (deletedSet.has(runKey)) return;
-
-        const exists = state.runs.some(
-          (x) => x.date === date && x.type === type && Number(x.distanceKm) === distanceKm && Number(x.durationMin) === durationMin
-        );
-        if (!exists) {
-          state.runs.push({
-            id: `sheet-run-${r.rowIndex || Date.now()}`,
-            rowIndex: r.rowIndex || null,
-            sheetKey: runKey,
-            date,
-            type,
-            durationMin,
-            distanceKm,
-            rpe
-          });
-          changed = true;
-        }
-      });
-
-      if (changed) {
-        saveState();
-        renderRuns();
-      }
-    }
-
-    function syncSessionsFromSheetRows(rows) {
-      if (!Array.isArray(rows)) return;
-      let changed = false;
-
-      rows.forEach((r) => {
-        const sessao = String(r.sessao || '').trim();
-        if (!sessao || sessao.toLowerCase().includes('corrida')) return;
-
-        const date = normalizeSheetDate(r.data);
-        if (!date) return;
-
-        const exists = state.workoutSessions.some(
-          (s) => s.date === date && (s.workoutName === sessao || s.sheetRowIndex === r.rowIndex)
-        );
-        if (!exists) {
-          state.workoutSessions.push({
-            id: `sheet-sess-${r.rowIndex || Date.now()}`,
-            sheetRowIndex: r.rowIndex || null,
-            date,
-            workoutId: 'supA',
-            workoutName: sessao,
-            notes: String(r.observacoes || 'Importado do Sheets'),
-            exercises: []
-          });
-          changed = true;
-        }
-      });
-
-      if (changed) {
-        saveState();
-        renderProgress();
-      }
-    }
-
-    async function deleteSheetRowOnServer(rowIndex) {
-      const { endpointUrl, token } = state.syncConfig;
-      if (!endpointUrl || !token || !rowIndex || !navigator.onLine) return false;
-      try {
-        const res = await fetch(endpointUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token, action: 'delete', rowIndex: Number(rowIndex) })
-        });
-        const data = await res.json();
-        return Boolean(data && data.ok);
-      } catch {
-        return false;
-      }
-    }
-
-    async function testAppsScriptConnection() {
-      const { endpointUrl, token } = state.syncConfig;
+    async function handleTestSync() {
+      const { endpointUrl, token } = state.syncConfig || {};
       if (!endpointUrl || !token) {
         updateSyncStatusUI('Preencha a URL (/exec) e o Token antes de testar.');
-        return false;
+        return;
       }
       if (!navigator.onLine) {
         updateSyncStatusUI('Sem conexão com a internet no momento.');
-        return false;
+        return;
       }
       isSyncing = true;
       updateSyncStatusUI('Testando conexão GET...');
       try {
-        const sep = endpointUrl.includes('?') ? '&' : '?';
-        const url = `${endpointUrl}${sep}token=${encodeURIComponent(token)}`;
-        const res = await fetch(url, { method: 'GET' });
-        const data = await res.json();
+        const data = await testAppsScriptConnection(state.syncConfig);
         isSyncing = false;
         if (data && data.ok) {
           state.syncConfig.lastStatus = 'Conectado';
           state.syncConfig.lastSyncAt = new Date().toISOString();
-          saveState();
+          persistState();
           updateSyncStatusUI(`Conexão OK! ${Array.isArray(data.rows) ? data.rows.length : 0} linhas na planilha.`);
           showToast('Conexão com Google Sheets OK!');
-          return true;
+        } else {
+          state.syncConfig.lastStatus = 'Erro de token/resposta';
+          persistState();
+          updateSyncStatusUI(`Falha no teste: ${data?.error || 'resposta inválida'}`);
         }
-        state.syncConfig.lastStatus = 'Erro de token/resposta';
-        saveState();
-        updateSyncStatusUI(`Falha no teste: ${data?.error || 'resposta inválida'}`);
-        return false;
       } catch (err) {
         isSyncing = false;
         updateSyncStatusUI(`Erro de rede/CORS no GET: ${String(err)}`);
-        return false;
       }
     }
 
-    async function pullFromAppsScript(silent = false) {
-      const { endpointUrl, token } = state.syncConfig;
+    async function handlePullSync(silent = false) {
+      const { endpointUrl, token } = state.syncConfig || {};
       if (!endpointUrl || !token || !navigator.onLine) return;
       isSyncing = true;
       updateSyncStatusUI('Puxando histórico da planilha...');
       try {
-        const sep = endpointUrl.includes('?') ? '&' : '?';
-        const url = `${endpointUrl}${sep}token=${encodeURIComponent(token)}`;
-        const res = await fetch(url, { method: 'GET' });
-        const data = await res.json();
+        const res = await pullFromAppsScript(state, (msg) => updateSyncStatusUI(msg));
         isSyncing = false;
-        if (data && data.ok && Array.isArray(data.rows)) {
-          state.sheetRows = data.rows;
-          state.syncConfig.lastStatus = 'Sincronizado';
-          state.syncConfig.lastSyncAt = new Date().toISOString();
-          saveState();
-          syncRunsFromSheetRows(data.rows);
-          syncSessionsFromSheetRows(data.rows);
-          updateSyncStatusUI(`Histórico atualizado (${data.rows.length} linhas do Sheets).`);
-          renderProgress();
+        state = loadState();
+        if (res.ok) {
+          renderRuns();
+          updateSyncStatusUI(`Histórico atualizado (${Array.isArray(res.rows) ? res.rows.length : 0} linhas do Sheets).`);
           if (!silent) showToast('Histórico puxado do Google Sheets!');
         } else {
-          updateSyncStatusUI(`Falha ao puxar: ${data?.error || 'erro desconhecido'}`);
+          updateSyncStatusUI(`Falha ao puxar: ${res.error || 'erro desconhecido'}`);
         }
       } catch (err) {
         isSyncing = false;
@@ -805,8 +564,8 @@
       }
     }
 
-    async function flushSyncQueue(silent = false) {
-      const { endpointUrl, token } = state.syncConfig;
+    async function handleFlushQueue(silent = false) {
+      const { endpointUrl, token } = state.syncConfig || {};
       if (!endpointUrl || !token) {
         updateSyncStatusUI('Salve URL e Token para enviar pendências.');
         return;
@@ -815,60 +574,19 @@
         updateSyncStatusUI('Offline: itens permanecem na fila pendingSync.');
         return;
       }
+      syncQueue = loadSyncQueue();
       if (!syncQueue.length) {
         updateSyncStatusUI('Nenhuma pendência na fila.');
         return;
       }
-
       isSyncing = true;
       updateSyncStatusUI(`Enviando ${syncQueue.length} pendência(s)...`);
-
-      const remaining = [];
-      let sentCount = 0;
-
-      for (const entry of syncQueue) {
-        try {
-          const res = await fetch(endpointUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ token, item: entry.item })
-          });
-          const data = await res.json();
-          if (data && data.ok) {
-            sentCount++;
-          } else {
-            remaining.push(entry);
-          }
-        } catch {
-          remaining.push(entry);
-        }
-      }
-
-      syncQueue = remaining;
-      saveSyncQueue(syncQueue);
+      const res = await flushSyncQueue(state, (msg) => updateSyncStatusUI(msg));
+      syncQueue = loadSyncQueue();
+      state = loadState();
       isSyncing = false;
-
-      if (sentCount > 0) {
-        state.syncConfig.lastStatus = syncQueue.length === 0 ? 'Sincronizado' : 'Parcial';
-        state.syncConfig.lastSyncAt = new Date().toISOString();
-        saveState();
-      }
-
-      updateSyncStatusUI(
-        remaining.length === 0
-          ? `Fila enviada com sucesso (${sentCount} registro(s)).`
-          : `${sentCount} enviado(s), ${remaining.length} ainda pendente(s).`
-      );
-      if (!silent && sentCount > 0) showToast(`${sentCount} registro(s) sincronizado(s)!`);
-      renderProgress();
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      document.getElementById('toast-text').textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      updateSyncStatusUI();
+      if (!silent && res.sentCount > 0) showToast(`${res.sentCount} registro(s) sincronizado(s)!`);
     }
 
     function applyTheme() {
@@ -881,7 +599,7 @@
       document.getElementById('icon-moon').classList.toggle('hidden', isDark);
     }
 
-function switchTab(tabName) {
+    function switchTab(tabName) {
       ['treino', 'corridas', 'agenda'].forEach((t) => {
         const el = document.getElementById(`tab-${t}`);
         if (el) el.classList.toggle('hidden', t !== tabName);
@@ -930,6 +648,8 @@ function switchTab(tabName) {
       updateTimerUI();
       toggleTimer();
     }
+
+    window.startRestTimer = startRestTimer;
 
     function toggleTimer() {
       if (timerInterval) {
@@ -1029,7 +749,7 @@ function switchTab(tabName) {
       container.querySelectorAll('.plan-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.activeWorkout = btn.dataset.plan;
-          saveState();
+          persistState();
           initDraftSets(WORKOUT_PLANS[state.activeWorkout]);
           renderTreinoTab();
         });
@@ -1061,7 +781,7 @@ function switchTab(tabName) {
       list.querySelectorAll('.mob-check').forEach((chk) => {
         chk.addEventListener('change', () => {
           state.mobilityChecks[chk.dataset.mobKey] = chk.checked;
-          saveState();
+          persistState();
           renderMobility(plan);
         });
       });
@@ -1144,7 +864,7 @@ function switchTab(tabName) {
 
     function renderRecoveryAlert() {
       const runDate = document.getElementById('run-date').value || '2026-12-31';
-      const nextDay = new Date(runDate + 'T12:00:00');
+      const nextDay = new Date(`${runDate}T12:00:00`);
       nextDay.setDate(nextDay.getDate() + 1);
       const nextIso = nextDay.toISOString().slice(0, 10);
 
@@ -1157,7 +877,7 @@ function switchTab(tabName) {
         alertEl.innerHTML = `<strong>Alerta de recuperação:</strong> Há treino de <strong>${agendaMatch.title}</strong> amanhã (${nextIso.split('-').reverse().join('/')}). Priorize Z2 leve e evite tiros pesados.`;
       } else {
         alertEl.className = 'rounded-2xl border border-lime-500/30 bg-lime-500/10 p-4 text-sm text-lime-200';
-        alertEl.innerHTML = `<strong>Janela livre:</strong> Sem treino de Inferior programado para amanhã. Bom dia para rodagem ou tiros controlados.`;
+        alertEl.innerHTML = '<strong>Janela livre:</strong> Sem treino de Inferior programado para amanhã. Bom dia para rodagem ou tiros controlados.';
       }
     }
 
@@ -1191,20 +911,19 @@ function switchTab(tabName) {
         .join('');
 
       list.querySelectorAll('.del-run-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => {
           const targetId = btn.dataset.delRun;
           const runObj = state.runs.find((r) => r.id === targetId);
           if (runObj) {
             const key = runObj.sheetKey || `${runObj.date}|${runObj.type}|${runObj.distanceKm}|${runObj.durationMin}`;
             state.deletedSheetRunKeys = Array.from(new Set([...(state.deletedSheetRunKeys || []), key]));
             if (runObj.rowIndex) {
-              deleteSheetRowOnServer(runObj.rowIndex);
+              deleteSheetRowOnServer(state.syncConfig, runObj.rowIndex);
             }
           }
           state.runs = state.runs.filter((r) => r.id !== targetId);
-          saveState();
+          persistState();
           renderRuns();
-          renderProgress();
           showToast('Corrida removida.');
         });
       });
@@ -1242,7 +961,7 @@ function switchTab(tabName) {
           const cur = state.transitionWeek[idx].status;
           const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
           state.transitionWeek[idx].status = next;
-          saveState();
+          persistState();
           renderAgenda();
         });
       });
@@ -1259,141 +978,6 @@ function switchTab(tabName) {
           </div>
         `)
         .join('');
-    }
-
-    function calcTotalVolume() {
-      let total = 0;
-      state.workoutSessions.forEach((s) => {
-        (s.exercises || []).forEach((ex) => {
-          if (ex.id === 'core_prancha') return;
-          (ex.sets || []).forEach((st) => {
-            total += (Number(st.kg) || 0) * (Number(st.reps) || 0);
-          });
-        });
-      });
-      return Math.round(total);
-    }
-
-    function renderProgress() {
-      document.getElementById('stat-sessions').textContent = state.workoutSessions.length;
-      document.getElementById('stat-runs').textContent = state.runs.length;
-      document.getElementById('stat-volume').textContent = calcTotalVolume().toLocaleString('pt-BR');
-
-      const allExercises = [];
-      Object.values(WORKOUT_PLANS).forEach((p) => p.exercises.forEach((e) => allExercises.push(e)));
-      const select = document.getElementById('exercise-filter');
-      const prevVal = select.value;
-      select.innerHTML = allExercises
-        .map((e) => `<option value="${e.id}">${e.name}</option>`)
-        .join('');
-      if (prevVal && allExercises.some((e) => e.id === prevVal)) select.value = prevVal;
-
-      const selectedId = select.value;
-      const entries = [];
-      state.workoutSessions.forEach((s) => {
-        const found = (s.exercises || []).find((e) => e.id === selectedId);
-        if (found && found.sets?.length) {
-          const maxKg = Math.max(...found.sets.map((st) => Number(st.kg) || 0));
-          const maxReps = Math.max(...found.sets.map((st) => Number(st.reps) || 0));
-          entries.push({ date: s.date, maxKg, maxReps, sets: found.sets });
-        }
-      });
-
-      const chart = document.getElementById('exercise-progress-chart');
-      if (!entries.length) {
-        chart.innerHTML = '<p class="text-xs text-slate-400">Sem registros para este exercício ainda.</p>';
-      } else {
-        const peak = Math.max(...entries.map((e) => e.maxKg), 1);
-        chart.innerHTML = entries
-          .map((e) => {
-            const pct = Math.max(12, Math.round((e.maxKg / peak) * 100));
-            return `
-              <div class="space-y-1">
-                <div class="flex justify-between text-xs">
-                  <span class="text-slate-300 font-medium">${e.date}</span>
-                  <span class="text-lime-400 font-bold">${e.maxKg} kg · máx ${e.maxReps}</span>
-                </div>
-                <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
-                  <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-lime-400" style="width:${pct}%"></div>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      }
-
-      const unified = [];
-      (state.sheetRows || []).forEach((r) => {
-        unified.push({
-          source: 'Sheets',
-          date: normalizeSheetDate(r.data) || String(r.data || ''),
-          title: `${r.sessao || 'Registro'} · ${r.exercicio || ''}`,
-          meta: `${r.cargaOuPace || ''} · ${r.repsOuDuracao || ''} ${r.rpeRir ? '· ' + r.rpeRir : ''}`
-        });
-      });
-      state.workoutSessions.forEach((s) => {
-        unified.push({
-          source: 'Cache Força',
-          date: s.date,
-          title: s.workoutName || 'Sessão Upper/Lower',
-          meta: `${(s.exercises || []).length} exercícios · ${s.notes || 'Local'}`
-        });
-      });
-      state.runs.forEach((r) => {
-        unified.push({
-          source: 'Cache Corrida',
-          date: r.date,
-          title: `${r.type} (${r.distanceKm} km)`,
-          meta: `${r.durationMin} min · ${computePace(r.durationMin, r.distanceKm)} · RPE ${r.rpe}`
-        });
-      });
-      unified.sort((a, b) => b.date.localeCompare(a.date));
-
-      const uList = document.getElementById('unified-history-list');
-      const uBadge = document.getElementById('unified-count-badge');
-      if (uBadge) uBadge.textContent = `${unified.length} itens`;
-      if (uList) {
-        uList.innerHTML = unified.length
-          ? unified.slice(0, 40).map((u) => `
-              <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2 text-xs">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-semibold text-[10px]">${u.source}</span>
-                    <span class="text-slate-400">${u.date}</span>
-                  </div>
-                  <p class="text-white font-semibold truncate mt-0.5">${u.title}</p>
-                  <p class="text-slate-400 truncate">${u.meta}</p>
-                </div>
-              </div>
-            `).join('')
-          : '<p class="text-xs text-slate-400">Nenhum registro unificado ainda.</p>';
-      }
-    }
-
-    function downloadFile(filename, content, mime) {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function exportCSV() {
-      const rows = ['tipo,data,detalhe,metrica_1,metrica_2,rpe'];
-      state.workoutSessions.forEach((s) => {
-        (s.exercises || []).forEach((ex) => {
-          (ex.sets || []).forEach((st, idx) => {
-            rows.push(`forca,${s.date},"${ex.name} (S${idx + 1})",${st.kg || 0},${st.reps || 0},${st.rpe || ''}`);
-          });
-        });
-      });
-      state.runs.forEach((r) => {
-        rows.push(`corrida,${r.date},"${r.type}",${r.distanceKm},${r.durationMin},${r.rpe || ''}`);
-      });
-      downloadFile('treino-corrida-upper-lower.csv', rows.join('\n'), 'text/csv;charset=utf-8;');
-      showToast('CSV exportado.');
     }
 
     document.getElementById('sync-open-btn').addEventListener('click', () => {
@@ -1413,24 +997,24 @@ function switchTab(tabName) {
       state.syncConfig.endpointUrl = document.getElementById('sync-url-input').value.trim();
       state.syncConfig.token = document.getElementById('sync-token-input').value.trim();
       state.syncConfig.lastStatus = state.syncConfig.endpointUrl && state.syncConfig.token ? 'Configurado' : 'Incompleto';
-      saveState();
+      persistState();
       updateSyncStatusUI('Configuração salva no aparelho.');
       showToast('Configuração de sync salva!');
     });
 
-    document.getElementById('sync-test-btn').addEventListener('click', testAppsScriptConnection);
-    document.getElementById('sync-pull-btn').addEventListener('click', () => pullFromAppsScript(false));
-    document.getElementById('sync-flush-btn').addEventListener('click', () => flushSyncQueue(false));
+    document.getElementById('sync-test-btn').addEventListener('click', handleTestSync);
+    document.getElementById('sync-pull-btn').addEventListener('click', () => handlePullSync(false));
+    document.getElementById('sync-flush-btn').addEventListener('click', () => handleFlushQueue(false));
 
     window.addEventListener('online', () => {
       updateSyncStatusUI('Conexão restaurada. Sincronizando fila...');
-      flushSyncQueue(true);
+      handleFlushQueue(true);
     });
     window.addEventListener('offline', () => updateSyncStatusUI('Modo offline ativado.'));
 
     document.getElementById('theme-toggle').addEventListener('click', () => {
       state.theme = state.theme === 'light' ? 'dark' : 'light';
-      saveState();
+      persistState();
       applyTheme();
     });
 
@@ -1463,7 +1047,7 @@ function switchTab(tabName) {
       const notes = document.getElementById('session-notes').value.trim();
 
       const session = {
-        id: 'sess-' + Date.now(),
+        id: `sess-${Date.now()}`,
         date,
         workoutId: plan.id,
         workoutName: plan.name,
@@ -1480,7 +1064,7 @@ function switchTab(tabName) {
       };
 
       state.workoutSessions.push(session);
-      saveState();
+      persistState();
 
       const totalSets = session.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0);
       const maxLoad = Math.max(0, ...session.exercises.flatMap((ex) => (ex.sets || []).map((st) => Number(st.kg) || 0)));
@@ -1493,12 +1077,12 @@ function switchTab(tabName) {
         repsOuDuracao: `${totalSets} séries`,
         rpeRir: 'RPE ~8',
         observacoes: notes || 'Registrado via Web App'
-      });
+      }, (msg) => updateSyncStatusUI(msg));
 
       document.getElementById('session-notes').value = '';
       showToast(`${plan.name} salvo no histórico!`);
       renderExercises(plan);
-      flushSyncQueue(true);
+      handleFlushQueue(true);
     });
 
     ['run-duration', 'run-distance'].forEach((id) => {
@@ -1514,7 +1098,7 @@ function switchTab(tabName) {
     document.getElementById('run-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const run = {
-        id: 'run-' + Date.now(),
+        id: `run-${Date.now()}`,
         date: document.getElementById('run-date').value,
         type: document.getElementById('run-type').value,
         durationMin: Number(document.getElementById('run-duration').value),
@@ -1522,7 +1106,7 @@ function switchTab(tabName) {
         rpe: Number(document.getElementById('run-rpe').value) || 6
       };
       state.runs.push(run);
-      saveState();
+      persistState();
 
       enqueueSheetRow({
         data: run.date,
@@ -1533,57 +1117,14 @@ function switchTab(tabName) {
         repsOuDuracao: `${run.distanceKm} km · ${run.durationMin} min`,
         rpeRir: `RPE ${run.rpe}`,
         observacoes: 'Registrado via Web App'
-      });
+      }, (msg) => updateSyncStatusUI(msg));
 
       e.target.reset();
       document.getElementById('run-date').value = '2026-12-30';
       document.getElementById('run-pace-preview').textContent = '--:-- /km';
       renderRuns();
       showToast('Corrida registrada!');
-      flushSyncQueue(true);
-    });
-
-    document.getElementById('exercise-filter').addEventListener('change', renderProgress);
-    document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
-    document.getElementById('export-json-btn').addEventListener('click', () => {
-      downloadFile('treino-corrida-backup.json', JSON.stringify(state, null, 2), 'application/json');
-      showToast('Backup JSON baixado.');
-    });
-
-    document.getElementById('import-json-input').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const imported = JSON.parse(reader.result);
-          state = { ...createSeedData(), ...imported };
-          saveState();
-          applyTheme();
-          initDraftSets(WORKOUT_PLANS[state.activeWorkout] || WORKOUT_PLANS.infA);
-          renderTreinoTab();
-          renderRuns();
-          renderAgenda();
-          renderProgress();
-          showToast('Backup JSON importado!');
-        } catch {
-          showToast('Arquivo JSON inválido.');
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    });
-
-    document.getElementById('reset-demo-btn').addEventListener('click', () => {
-      state = createSeedData();
-      saveState();
-      applyTheme();
-      initDraftSets(WORKOUT_PLANS[state.activeWorkout]);
-      renderTreinoTab();
-      renderRuns();
-      renderAgenda();
-      renderProgress();
-      showToast('Cache local limpo.');
+      handleFlushQueue(true);
     });
 
     document.getElementById('session-date').value = '2026-12-30';
@@ -1597,8 +1138,8 @@ function switchTab(tabName) {
     updateSyncStatusUI();
     applyHashTab();
     if (navigator.onLine && state.syncConfig.endpointUrl && state.syncConfig.token) {
-      flushSyncQueue(true);
-      pullFromAppsScript(true);
+      handleFlushQueue(true);
+      handlePullSync(true);
     }
   </script>
 </body>
