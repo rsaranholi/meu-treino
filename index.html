@@ -497,4 +497,1101 @@
       { day: 'Quarta', focus: 'Corrida Z2 Leve (30–40 min)', tag: 'Cardio' },
       { day: 'Quinta', focus: 'Superior B + Core', tag: 'Força' },
       { day: 'Sexta', focus: 'Inferior B + Mobilidade', tag: 'Força' },
-      { day: 'Sábado', focus: 'Corrida de rua (Rodagem/Tiros)', tag: 'Card
+      { day: 'Sábado', focus: 'Corrida de rua (Rodagem/Tiros)', tag: 'Cardio' },
+      { day: 'Domingo', focus: 'Descanso / Caminhada leve', tag: 'Recovery' }
+    ];
+
+    const STATUS_CYCLE = ['Concluído', 'Pendente', 'Ajustado', 'Pulado'];
+    const STORAGE_KEY = 'treino_corrida_upper_lower_v1';
+    const SYNC_QUEUE_KEY = 'treino_corrida_pending_sync_v1';
+
+    function createSeedData() {
+      return {
+        theme: 'dark',
+        activeWorkout: 'infA',
+        mobilityChecks: {},
+        deletedSheetRunKeys: [],
+        syncConfig: {
+          endpointUrl: '',
+          token: '',
+          lastSyncAt: null,
+          lastStatus: 'Não configurado'
+        },
+        sheetRows: [],
+        workoutSessions: [],
+        runs: [],
+        transitionWeek: [
+          { date: '2026-12-29', day: 'Terça', title: 'Supino, tríceps, ombros + 15 min bike', kind: 'Força', status: 'Concluído' },
+          { date: '2026-12-30', day: 'Quarta', title: 'Inferior A + Mobilidade', kind: 'Força', status: 'Pendente' },
+          { date: '2026-12-31', day: 'Quinta', title: 'Corrida Z2', kind: 'Cardio', status: 'Pendente' },
+          { date: '2027-01-01', day: 'Sexta', title: 'Superior B', kind: 'Força', status: 'Pendente' },
+          { date: '2027-01-02', day: 'Sábado', title: 'Inferior B', kind: 'Força', status: 'Pendente' },
+          { date: '2027-01-03', day: 'Domingo', title: 'Descanso', kind: 'Recovery', status: 'Pendente' }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createSeedData();
+        const parsed = JSON.parse(raw);
+        const seed = createSeedData();
+        return {
+          ...seed,
+          ...parsed,
+          deletedSheetRunKeys: Array.isArray(parsed.deletedSheetRunKeys) ? parsed.deletedSheetRunKeys : [],
+          syncConfig: { ...seed.syncConfig, ...(parsed.syncConfig || {}) }
+        };
+      } catch (err) {
+        console.error('Erro ao carregar localStorage:', err);
+        return createSeedData();
+      }
+    }
+
+    function loadSyncQueue() {
+      try {
+        return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveSyncQueue(queue) {
+      try {
+        localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+      } catch (err) {
+        console.error('Erro ao salvar fila offline:', err);
+      }
+    }
+
+    let state = loadState();
+    let syncQueue = loadSyncQueue();
+    let draftSets = {};
+    let isSyncing = false;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Erro ao salvar localmente.');
+      }
+    }
+
+    function updateSyncStatusUI(customMsg) {
+      const online = navigator.onLine;
+      const pending = syncQueue.length;
+      const configured = Boolean(state.syncConfig.endpointUrl && state.syncConfig.token);
+
+      const dot = document.getElementById('sync-header-dot');
+      const label = document.getElementById('sync-header-label');
+      const netBadge = document.getElementById('sync-net-badge');
+      const statusText = document.getElementById('sync-status-text');
+      const queueBadge = document.getElementById('sync-queue-badge');
+      const lastMsg = document.getElementById('sync-last-msg');
+
+      if (dot) {
+        dot.className = 'h-2 w-2 rounded-full ' + (
+          !online ? 'bg-amber-400' :
+          isSyncing ? 'bg-sky-400 animate-pulse' :
+          pending > 0 ? 'bg-amber-400' :
+          configured ? 'bg-lime-400' : 'bg-slate-500'
+        );
+      }
+      if (label) {
+        label.textContent = !online ? 'Offline' : pending > 0 ? `Sync (${pending})` : configured ? 'Sync OK' : 'Sync';
+      }
+      if (netBadge) {
+        netBadge.textContent = online ? 'Online' : 'Offline';
+        netBadge.className = online
+          ? 'px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-300 border border-lime-500/30 font-semibold'
+          : 'px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold';
+      }
+      if (queueBadge) {
+        queueBadge.textContent = `${pending} pendentes`;
+      }
+      if (statusText) {
+        if (isSyncing) statusText.textContent = 'Sincronizando...';
+        else if (!configured) statusText.textContent = 'Configure URL e Token';
+        else if (pending > 0) statusText.textContent = 'Aguardando envio';
+        else statusText.textContent = state.syncConfig.lastStatus || 'Sincronizado';
+      }
+      if (customMsg && lastMsg) {
+        lastMsg.textContent = customMsg;
+      }
+    }
+
+    function enqueueSheetRow(item) {
+      syncQueue.push({
+        id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        item
+      });
+      saveSyncQueue(syncQueue);
+      updateSyncStatusUI(`Item adicionado à fila offline (${syncQueue.length} pendentes).`);
+    }
+
+    function normalizeSheetDate(raw) {
+      const s = String(raw || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dmy = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      return '';
+    }
+
+    function syncRunsFromSheetRows(rows) {
+      if (!Array.isArray(rows)) return;
+      const deletedSet = new Set(state.deletedSheetRunKeys || []);
+      let changed = false;
+
+      rows.forEach((r) => {
+        const sessao = String(r.sessao || '').toLowerCase();
+        if (!sessao.includes('corrida')) return;
+
+        const date = normalizeSheetDate(r.data);
+        const type = String(r.exercicio || 'Z2 Leve').trim();
+        const detail = String(r.repsOuDuracao || '');
+        const kmMatch = detail.match(/([\d.,]+)\s*km/i);
+        const minMatch = detail.match(/([\d.,]+)\s*min/i);
+        const distanceKm = kmMatch ? Number(kmMatch[1].replace(',', '.')) : 0;
+        const durationMin = minMatch ? Number(minMatch[1].replace(',', '.')) : 0;
+        const rpeMatch = String(r.rpeRir || '').match(/([\d.,]+)/);
+        const rpe = rpeMatch ? Number(rpeMatch[1].replace(',', '.')) : 6;
+
+        if (!date || (!distanceKm && !durationMin)) return;
+
+        const runKey = `${date}|${type}|${distanceKm}|${durationMin}`;
+        if (deletedSet.has(runKey)) return;
+
+        const exists = state.runs.some(
+          (x) => x.date === date && x.type === type && Number(x.distanceKm) === distanceKm && Number(x.durationMin) === durationMin
+        );
+        if (!exists) {
+          state.runs.push({
+            id: `sheet-run-${r.rowIndex || Date.now()}`,
+            rowIndex: r.rowIndex || null,
+            sheetKey: runKey,
+            date,
+            type,
+            durationMin,
+            distanceKm,
+            rpe
+          });
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        saveState();
+        renderRuns();
+      }
+    }
+
+    function syncSessionsFromSheetRows(rows) {
+      if (!Array.isArray(rows)) return;
+      let changed = false;
+
+      rows.forEach((r) => {
+        const sessao = String(r.sessao || '').trim();
+        if (!sessao || sessao.toLowerCase().includes('corrida')) return;
+
+        const date = normalizeSheetDate(r.data);
+        if (!date) return;
+
+        const exists = state.workoutSessions.some(
+          (s) => s.date === date && (s.workoutName === sessao || s.sheetRowIndex === r.rowIndex)
+        );
+        if (!exists) {
+          state.workoutSessions.push({
+            id: `sheet-sess-${r.rowIndex || Date.now()}`,
+            sheetRowIndex: r.rowIndex || null,
+            date,
+            workoutId: 'supA',
+            workoutName: sessao,
+            notes: String(r.observacoes || 'Importado do Sheets'),
+            exercises: []
+          });
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        saveState();
+        renderProgress();
+      }
+    }
+
+    async function deleteSheetRowOnServer(rowIndex) {
+      const { endpointUrl, token } = state.syncConfig;
+      if (!endpointUrl || !token || !rowIndex || !navigator.onLine) return false;
+      try {
+        const res = await fetch(endpointUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token, action: 'delete', rowIndex: Number(rowIndex) })
+        });
+        const data = await res.json();
+        return Boolean(data && data.ok);
+      } catch {
+        return false;
+      }
+    }
+
+    async function testAppsScriptConnection() {
+      const { endpointUrl, token } = state.syncConfig;
+      if (!endpointUrl || !token) {
+        updateSyncStatusUI('Preencha a URL (/exec) e o Token antes de testar.');
+        return false;
+      }
+      if (!navigator.onLine) {
+        updateSyncStatusUI('Sem conexão com a internet no momento.');
+        return false;
+      }
+      isSyncing = true;
+      updateSyncStatusUI('Testando conexão GET...');
+      try {
+        const sep = endpointUrl.includes('?') ? '&' : '?';
+        const url = `${endpointUrl}${sep}token=${encodeURIComponent(token)}`;
+        const res = await fetch(url, { method: 'GET' });
+        const data = await res.json();
+        isSyncing = false;
+        if (data && data.ok) {
+          state.syncConfig.lastStatus = 'Conectado';
+          state.syncConfig.lastSyncAt = new Date().toISOString();
+          saveState();
+          updateSyncStatusUI(`Conexão OK! ${Array.isArray(data.rows) ? data.rows.length : 0} linhas na planilha.`);
+          showToast('Conexão com Google Sheets OK!');
+          return true;
+        }
+        state.syncConfig.lastStatus = 'Erro de token/resposta';
+        saveState();
+        updateSyncStatusUI(`Falha no teste: ${data?.error || 'resposta inválida'}`);
+        return false;
+      } catch (err) {
+        isSyncing = false;
+        updateSyncStatusUI(`Erro de rede/CORS no GET: ${String(err)}`);
+        return false;
+      }
+    }
+
+    async function pullFromAppsScript(silent = false) {
+      const { endpointUrl, token } = state.syncConfig;
+      if (!endpointUrl || !token || !navigator.onLine) return;
+      isSyncing = true;
+      updateSyncStatusUI('Puxando histórico da planilha...');
+      try {
+        const sep = endpointUrl.includes('?') ? '&' : '?';
+        const url = `${endpointUrl}${sep}token=${encodeURIComponent(token)}`;
+        const res = await fetch(url, { method: 'GET' });
+        const data = await res.json();
+        isSyncing = false;
+        if (data && data.ok && Array.isArray(data.rows)) {
+          state.sheetRows = data.rows;
+          state.syncConfig.lastStatus = 'Sincronizado';
+          state.syncConfig.lastSyncAt = new Date().toISOString();
+          saveState();
+          syncRunsFromSheetRows(data.rows);
+          syncSessionsFromSheetRows(data.rows);
+          updateSyncStatusUI(`Histórico atualizado (${data.rows.length} linhas do Sheets).`);
+          renderProgress();
+          if (!silent) showToast('Histórico puxado do Google Sheets!');
+        } else {
+          updateSyncStatusUI(`Falha ao puxar: ${data?.error || 'erro desconhecido'}`);
+        }
+      } catch (err) {
+        isSyncing = false;
+        updateSyncStatusUI(`Erro ao puxar do Sheets: ${String(err)}`);
+      }
+    }
+
+    async function flushSyncQueue(silent = false) {
+      const { endpointUrl, token } = state.syncConfig;
+      if (!endpointUrl || !token) {
+        updateSyncStatusUI('Salve URL e Token para enviar pendências.');
+        return;
+      }
+      if (!navigator.onLine) {
+        updateSyncStatusUI('Offline: itens permanecem na fila pendingSync.');
+        return;
+      }
+      if (!syncQueue.length) {
+        updateSyncStatusUI('Nenhuma pendência na fila.');
+        return;
+      }
+
+      isSyncing = true;
+      updateSyncStatusUI(`Enviando ${syncQueue.length} pendência(s)...`);
+
+      const remaining = [];
+      let sentCount = 0;
+
+      for (const entry of syncQueue) {
+        try {
+          const res = await fetch(endpointUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ token, item: entry.item })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            sentCount++;
+          } else {
+            remaining.push(entry);
+          }
+        } catch {
+          remaining.push(entry);
+        }
+      }
+
+      syncQueue = remaining;
+      saveSyncQueue(syncQueue);
+      isSyncing = false;
+
+      if (sentCount > 0) {
+        state.syncConfig.lastStatus = syncQueue.length === 0 ? 'Sincronizado' : 'Parcial';
+        state.syncConfig.lastSyncAt = new Date().toISOString();
+        saveState();
+      }
+
+      updateSyncStatusUI(
+        remaining.length === 0
+          ? `Fila enviada com sucesso (${sentCount} registro(s)).`
+          : `${sentCount} enviado(s), ${remaining.length} ainda pendente(s).`
+      );
+      if (!silent && sentCount > 0) showToast(`${sentCount} registro(s) sincronizado(s)!`);
+      renderProgress();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function applyTheme() {
+      const isDark = state.theme !== 'light';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.body.className = isDark
+        ? 'bg-slate-950 text-slate-100 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/30'
+        : 'bg-slate-100 text-slate-900 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/20';
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+    }
+
+    function switchTab(tabName) {
+      ['treino', 'corridas', 'agenda', 'progresso'].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition'
+          : 'nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition';
+      });
+      if (tabName === 'corridas') renderRuns();
+      if (tabName === 'agenda') renderAgenda();
+      if (tabName === 'progresso') renderProgress();
+    }
+
+    let timerSeconds = 90;
+    let timerMode = 'countdown';
+    let timerInterval = null;
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${m}:${r}`;
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = formatTime(timerSeconds);
+      const badge = document.getElementById('timer-mode-badge');
+      badge.textContent = timerMode === 'countdown' ? 'Descanso' : 'Cronômetro ↑';
+      document.getElementById('timer-start-btn').textContent = timerInterval ? 'Pausar' : 'Iniciar';
+    }
+
+    function startRestTimer(seconds) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerMode = 'countdown';
+      timerSeconds = seconds;
+      updateTimerUI();
+      toggleTimer();
+    }
+
+    function toggleTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        updateTimerUI();
+        return;
+      }
+      timerInterval = setInterval(() => {
+        if (timerMode === 'countdown') {
+          if (timerSeconds <= 1) {
+            timerSeconds = 0;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            showToast('Descanso concluído! Próxima série.');
+          } else {
+            timerSeconds -= 1;
+          }
+        } else {
+          timerSeconds += 1;
+        }
+        updateTimerUI();
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function getLastExerciseEntry(exerciseId) {
+      for (let i = state.workoutSessions.length - 1; i >= 0; i--) {
+        const s = state.workoutSessions[i];
+        const found = (s.exercises || []).find((e) => e.id === exerciseId);
+        if (found && found.sets && found.sets.length > 0) {
+          return { date: s.date, sets: found.sets };
+        }
+      }
+      return null;
+    }
+
+    function getProgressionSuggestion(ex) {
+      const last = getLastExerciseEntry(ex.id);
+      if (!last) {
+        return { text: 'Linha de base: registre carga e reps', tone: 'text-slate-400 bg-slate-800/80' };
+      }
+      const validSets = last.sets.filter((s) => Number(s.reps) > 0);
+      if (!validSets.length) {
+        return { text: 'Sem reps válidas anteriores', tone: 'text-slate-400 bg-slate-800/80' };
+      }
+      const hitCeiling = validSets.every((s) => Number(s.reps) >= ex.maxReps);
+      const maxKg = Math.max(...validSets.map((s) => Number(s.kg) || 0));
+      if (hitCeiling) {
+        const nextKg = ex.stepKg > 0 ? maxKg + ex.stepKg : maxKg;
+        return {
+          text: ex.stepKg > 0 ? `Subir carga → ${nextKg} kg` : 'Aumentar tempo/alvo',
+          tone: 'text-lime-300 bg-lime-500/15 border border-lime-500/30'
+        };
+      }
+      return {
+        text: `Manter ${maxKg} kg · buscar ${ex.maxReps} reps`,
+        tone: 'text-sky-300 bg-sky-500/15 border border-sky-500/30'
+      };
+    }
+
+    function initDraftSets(plan) {
+      draftSets = {};
+      plan.exercises.forEach((ex) => {
+        const last = getLastExerciseEntry(ex.id);
+        const baseKg = last ? (last.sets[0]?.kg ?? '') : '';
+        const baseReps = last ? (last.sets[0]?.reps ?? ex.minReps) : ex.minReps;
+        draftSets[ex.id] = Array.from({ length: ex.sets }, (_, idx) => ({
+          kg: last?.sets[idx]?.kg ?? baseKg,
+          reps: last?.sets[idx]?.reps ?? baseReps,
+          rpe: last?.sets[idx]?.rpe ?? 8
+        }));
+      });
+    }
+
+    function renderWorkoutSelector() {
+      const container = document.getElementById('workout-selector');
+      container.innerHTML = Object.values(WORKOUT_PLANS)
+        .map((plan) => {
+          const active = plan.id === state.activeWorkout;
+          return `
+            <button type="button" data-plan="${plan.id}" class="plan-btn text-left p-3 rounded-2xl border transition ${
+              active
+                ? 'bg-sky-500/15 border-sky-400 text-white shadow-md'
+                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+            }">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm">${plan.name}</span>
+                <span class="text-[11px] font-semibold ${active ? 'text-sky-300' : 'text-slate-400'}">${plan.durationLabel}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">${plan.focus}</p>
+            </button>
+          `;
+        })
+        .join('');
+
+      container.querySelectorAll('.plan-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeWorkout = btn.dataset.plan;
+          saveState();
+          initDraftSets(WORKOUT_PLANS[state.activeWorkout]);
+          renderTreinoTab();
+        });
+      });
+    }
+
+    function renderMobility(plan) {
+      document.getElementById('mobility-subtitle').textContent = `Duração estimada: ${plan.mobility.time}`;
+      const list = document.getElementById('mobility-list');
+      const keyPrefix = `${plan.id}:`;
+      let doneCount = 0;
+
+      list.innerHTML = plan.mobility.items
+        .map((item, idx) => {
+          const key = keyPrefix + idx;
+          const checked = Boolean(state.mobilityChecks[key]);
+          if (checked) doneCount++;
+          return `
+            <label class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 cursor-pointer">
+              <input type="checkbox" data-mob-key="${key}" ${checked ? 'checked' : ''} class="mob-check w-4 h-4 accent-lime-400 rounded" />
+              <span class="text-xs sm:text-sm ${checked ? 'line-through text-slate-500' : 'text-slate-200'}">${item}</span>
+            </label>
+          `;
+        })
+        .join('');
+
+      document.getElementById('mobility-progress').textContent = `${doneCount}/${plan.mobility.items.length}`;
+
+      list.querySelectorAll('.mob-check').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          state.mobilityChecks[chk.dataset.mobKey] = chk.checked;
+          saveState();
+          renderMobility(plan);
+        });
+      });
+    }
+
+    function renderExercises(plan) {
+      const container = document.getElementById('exercises-container');
+      container.innerHTML = plan.exercises
+        .map((ex) => {
+          const prog = getProgressionSuggestion(ex);
+          const repLabel = ex.unit ? `${ex.minReps}–${ex.maxReps} ${ex.unit}` : `${ex.minReps}–${ex.maxReps} reps`;
+          const restMin = ex.restSec >= 60 ? `${(ex.restSec / 60).toFixed(ex.restSec % 60 === 0 ? 0 : 1)} min` : `${ex.restSec}s`;
+          const sets = draftSets[ex.id] || [];
+
+          const setRows = sets
+            .map(
+              (s, i) => `
+              <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
+                <span class="col-span-2 text-slate-400 font-semibold">S${i + 1}</span>
+                <input type="number" step="0.5" min="0" value="${s.kg}" data-ex="${ex.id}" data-set="${i}" data-field="kg" placeholder="kg" class="set-input col-span-3 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
+                <input type="number" min="0" value="${s.reps}" data-ex="${ex.id}" data-set="${i}" data-field="reps" placeholder="reps" class="set-input col-span-3 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
+                <input type="number" step="0.5" min="1" max="10" value="${s.rpe}" data-ex="${ex.id}" data-set="${i}" data-field="rpe" placeholder="RPE" class="set-input col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-white text-center" />
+                <button type="button" onclick="startRestTimer(${ex.restSec})" class="col-span-2 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-500/20 text-sky-300 font-semibold text-[11px]" title="Iniciar descanso">
+                  ${ex.restSec}s
+                </button>
+              </div>
+            `
+            )
+            .join('');
+
+          return `
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${ex.tag}</span>
+                    <span class="text-xs text-slate-400">${ex.sets}x ${repLabel} · Desc. ${restMin}</span>
+                  </div>
+                  <h3 class="text-sm sm:text-base font-bold text-white mt-1">${ex.name}</h3>
+                </div>
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${prog.tone}">${prog.text}</span>
+              </div>
+              <div class="grid grid-cols-12 gap-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-semibold px-0.5">
+                <span class="col-span-2">Série</span>
+                <span class="col-span-3 text-center">Carga (kg)</span>
+                <span class="col-span-3 text-center">Reps/Seg</span>
+                <span class="col-span-2 text-center">RPE</span>
+                <span class="col-span-2 text-center">Timer</span>
+              </div>
+              <div class="space-y-1.5">${setRows}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      container.querySelectorAll('.set-input').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const { ex, set, field } = inp.dataset;
+          draftSets[ex][Number(set)][field] = inp.value === '' ? '' : Number(inp.value);
+        });
+      });
+    }
+
+    function renderTreinoTab() {
+      const plan = WORKOUT_PLANS[state.activeWorkout] || WORKOUT_PLANS.infA;
+      renderWorkoutSelector();
+      renderMobility(plan);
+      renderExercises(plan);
+    }
+
+    function computePace(durationMin, distanceKm) {
+      const d = Number(distanceKm);
+      const t = Number(durationMin);
+      if (!d || !t || d <= 0 || t <= 0) return '--:-- /km';
+      const pace = t / d;
+      const mins = Math.floor(pace);
+      const secs = Math.round((pace - mins) * 60);
+      return `${String(mins).padStart(2, '0')}:${String(secs === 60 ? 0 : secs).padStart(2, '0')} /km`;
+    }
+
+    function renderRecoveryAlert() {
+      const runDate = document.getElementById('run-date').value || '2026-12-31';
+      const nextDay = new Date(runDate + 'T12:00:00');
+      nextDay.setDate(nextDay.getDate() + 1);
+      const nextIso = nextDay.toISOString().slice(0, 10);
+
+      const agendaMatch = state.transitionWeek.find((d) => d.date === nextIso);
+      const hasLowerTomorrow = agendaMatch && agendaMatch.title.toLowerCase().includes('inferior');
+      const alertEl = document.getElementById('recovery-alert');
+
+      if (hasLowerTomorrow) {
+        alertEl.className = 'rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200';
+        alertEl.innerHTML = `<strong>Alerta de recuperação:</strong> Há treino de <strong>${agendaMatch.title}</strong> amanhã (${nextIso.split('-').reverse().join('/')}). Priorize Z2 leve e evite tiros pesados.`;
+      } else {
+        alertEl.className = 'rounded-2xl border border-lime-500/30 bg-lime-500/10 p-4 text-sm text-lime-200';
+        alertEl.innerHTML = `<strong>Janela livre:</strong> Sem treino de Inferior programado para amanhã. Bom dia para rodagem ou tiros controlados.`;
+      }
+    }
+
+    function renderRuns() {
+      renderRecoveryAlert();
+      const list = document.getElementById('runs-history');
+      document.getElementById('runs-count-badge').textContent = `${state.runs.length} registros`;
+
+      if (!state.runs.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400">Nenhuma corrida registrada ainda.</p>';
+        return;
+      }
+
+      list.innerHTML = [...state.runs]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((r) => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-sky-400">${r.type}</span>
+                <span class="text-xs text-slate-400">${r.date}</span>
+              </div>
+              <p class="text-sm font-semibold text-white mt-0.5">${r.distanceKm} km · ${r.durationMin} min · <span class="text-lime-400">${computePace(r.durationMin, r.distanceKm)}</span></p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs px-2 py-1 rounded-lg bg-slate-900 text-slate-300">RPE ${r.rpe}</span>
+              <button type="button" data-del-run="${r.id}" class="del-run-btn text-xs text-rose-400 hover:text-rose-300 px-2 py-1">Excluir</button>
+            </div>
+          </div>
+        `)
+        .join('');
+
+      list.querySelectorAll('.del-run-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetId = btn.dataset.delRun;
+          const runObj = state.runs.find((r) => r.id === targetId);
+          if (runObj) {
+            const key = runObj.sheetKey || `${runObj.date}|${runObj.type}|${runObj.distanceKm}|${runObj.durationMin}`;
+            state.deletedSheetRunKeys = Array.from(new Set([...(state.deletedSheetRunKeys || []), key]));
+            if (runObj.rowIndex) {
+              deleteSheetRowOnServer(runObj.rowIndex);
+            }
+          }
+          state.runs = state.runs.filter((r) => r.id !== targetId);
+          saveState();
+          renderRuns();
+          renderProgress();
+          showToast('Corrida removida.');
+        });
+      });
+    }
+
+    function statusBadgeClass(status) {
+      if (status === 'Concluído') return 'bg-lime-500/20 text-lime-300 border-lime-500/40';
+      if (status === 'Ajustado') return 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+      if (status === 'Pulado') return 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+      return 'bg-slate-800 text-slate-300 border-slate-700';
+    }
+
+    function renderAgenda() {
+      const tList = document.getElementById('transition-week-list');
+      tList.innerHTML = state.transitionWeek
+        .map((item, idx) => {
+          const dateBr = item.date.split('-').reverse().slice(0, 2).join('/');
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div>
+                <p class="text-xs text-slate-400 font-semibold">${item.day} · ${dateBr} <span class="text-slate-500">(${item.kind})</span></p>
+                <p class="text-sm font-semibold text-white">${item.title}</p>
+              </div>
+              <button type="button" data-week-idx="${idx}" class="week-status-btn shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border ${statusBadgeClass(item.status)}">
+                ${item.status}
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+
+      tList.querySelectorAll('.week-status-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.weekIdx);
+          const cur = state.transitionWeek[idx].status;
+          const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
+          state.transitionWeek[idx].status = next;
+          saveState();
+          renderAgenda();
+        });
+      });
+
+      const sList = document.getElementById('standard-week-list');
+      sList.innerHTML = STANDARD_WEEK
+        .map((d) => `
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-sky-400">${d.day}</p>
+              <p class="text-sm text-white font-medium">${d.focus}</p>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${d.tag}</span>
+          </div>
+        `)
+        .join('');
+    }
+
+    function calcTotalVolume() {
+      let total = 0;
+      state.workoutSessions.forEach((s) => {
+        (s.exercises || []).forEach((ex) => {
+          if (ex.id === 'core_prancha') return;
+          (ex.sets || []).forEach((st) => {
+            total += (Number(st.kg) || 0) * (Number(st.reps) || 0);
+          });
+        });
+      });
+      return Math.round(total);
+    }
+
+    function renderProgress() {
+      document.getElementById('stat-sessions').textContent = state.workoutSessions.length;
+      document.getElementById('stat-runs').textContent = state.runs.length;
+      document.getElementById('stat-volume').textContent = calcTotalVolume().toLocaleString('pt-BR');
+
+      const allExercises = [];
+      Object.values(WORKOUT_PLANS).forEach((p) => p.exercises.forEach((e) => allExercises.push(e)));
+      const select = document.getElementById('exercise-filter');
+      const prevVal = select.value;
+      select.innerHTML = allExercises
+        .map((e) => `<option value="${e.id}">${e.name}</option>`)
+        .join('');
+      if (prevVal && allExercises.some((e) => e.id === prevVal)) select.value = prevVal;
+
+      const selectedId = select.value;
+      const entries = [];
+      state.workoutSessions.forEach((s) => {
+        const found = (s.exercises || []).find((e) => e.id === selectedId);
+        if (found && found.sets?.length) {
+          const maxKg = Math.max(...found.sets.map((st) => Number(st.kg) || 0));
+          const maxReps = Math.max(...found.sets.map((st) => Number(st.reps) || 0));
+          entries.push({ date: s.date, maxKg, maxReps, sets: found.sets });
+        }
+      });
+
+      const chart = document.getElementById('exercise-progress-chart');
+      if (!entries.length) {
+        chart.innerHTML = '<p class="text-xs text-slate-400">Sem registros para este exercício ainda.</p>';
+      } else {
+        const peak = Math.max(...entries.map((e) => e.maxKg), 1);
+        chart.innerHTML = entries
+          .map((e) => {
+            const pct = Math.max(12, Math.round((e.maxKg / peak) * 100));
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-300 font-medium">${e.date}</span>
+                  <span class="text-lime-400 font-bold">${e.maxKg} kg · máx ${e.maxReps}</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+                  <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-lime-400" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      const unified = [];
+      (state.sheetRows || []).forEach((r) => {
+        unified.push({
+          source: 'Sheets',
+          date: normalizeSheetDate(r.data) || String(r.data || ''),
+          title: `${r.sessao || 'Registro'} · ${r.exercicio || ''}`,
+          meta: `${r.cargaOuPace || ''} · ${r.repsOuDuracao || ''} ${r.rpeRir ? '· ' + r.rpeRir : ''}`
+        });
+      });
+      state.workoutSessions.forEach((s) => {
+        unified.push({
+          source: 'Cache Força',
+          date: s.date,
+          title: s.workoutName || 'Sessão Upper/Lower',
+          meta: `${(s.exercises || []).length} exercícios · ${s.notes || 'Local'}`
+        });
+      });
+      state.runs.forEach((r) => {
+        unified.push({
+          source: 'Cache Corrida',
+          date: r.date,
+          title: `${r.type} (${r.distanceKm} km)`,
+          meta: `${r.durationMin} min · ${computePace(r.durationMin, r.distanceKm)} · RPE ${r.rpe}`
+        });
+      });
+      unified.sort((a, b) => b.date.localeCompare(a.date));
+
+      const uList = document.getElementById('unified-history-list');
+      const uBadge = document.getElementById('unified-count-badge');
+      if (uBadge) uBadge.textContent = `${unified.length} itens`;
+      if (uList) {
+        uList.innerHTML = unified.length
+          ? unified.slice(0, 40).map((u) => `
+              <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-semibold text-[10px]">${u.source}</span>
+                    <span class="text-slate-400">${u.date}</span>
+                  </div>
+                  <p class="text-white font-semibold truncate mt-0.5">${u.title}</p>
+                  <p class="text-slate-400 truncate">${u.meta}</p>
+                </div>
+              </div>
+            `).join('')
+          : '<p class="text-xs text-slate-400">Nenhum registro unificado ainda.</p>';
+      }
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const rows = ['tipo,data,detalhe,metrica_1,metrica_2,rpe'];
+      state.workoutSessions.forEach((s) => {
+        (s.exercises || []).forEach((ex) => {
+          (ex.sets || []).forEach((st, idx) => {
+            rows.push(`forca,${s.date},"${ex.name} (S${idx + 1})",${st.kg || 0},${st.reps || 0},${st.rpe || ''}`);
+          });
+        });
+      });
+      state.runs.forEach((r) => {
+        rows.push(`corrida,${r.date},"${r.type}",${r.distanceKm},${r.durationMin},${r.rpe || ''}`);
+      });
+      downloadFile('treino-corrida-upper-lower.csv', rows.join('\n'), 'text/csv;charset=utf-8;');
+      showToast('CSV exportado.');
+    }
+
+    document.getElementById('sync-open-btn').addEventListener('click', () => {
+      document.getElementById('sync-url-input').value = state.syncConfig.endpointUrl || '';
+      document.getElementById('sync-token-input').value = state.syncConfig.token || '';
+      document.getElementById('sync-modal').classList.remove('hidden');
+      document.getElementById('sync-modal').classList.add('flex');
+      updateSyncStatusUI();
+    });
+
+    document.getElementById('sync-close-btn').addEventListener('click', () => {
+      document.getElementById('sync-modal').classList.add('hidden');
+      document.getElementById('sync-modal').classList.remove('flex');
+    });
+
+    document.getElementById('sync-save-btn').addEventListener('click', () => {
+      state.syncConfig.endpointUrl = document.getElementById('sync-url-input').value.trim();
+      state.syncConfig.token = document.getElementById('sync-token-input').value.trim();
+      state.syncConfig.lastStatus = state.syncConfig.endpointUrl && state.syncConfig.token ? 'Configurado' : 'Incompleto';
+      saveState();
+      updateSyncStatusUI('Configuração salva no aparelho.');
+      showToast('Configuração de sync salva!');
+    });
+
+    document.getElementById('sync-test-btn').addEventListener('click', testAppsScriptConnection);
+    document.getElementById('sync-pull-btn').addEventListener('click', () => pullFromAppsScript(false));
+    document.getElementById('sync-flush-btn').addEventListener('click', () => flushSyncQueue(false));
+
+    window.addEventListener('online', () => {
+      updateSyncStatusUI('Conexão restaurada. Sincronizando fila...');
+      flushSyncQueue(true);
+    });
+    window.addEventListener('offline', () => updateSyncStatusUI('Modo offline ativado.'));
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      saveState();
+      applyTheme();
+    });
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('timer-start-btn').addEventListener('click', toggleTimer);
+    document.getElementById('timer-reset-btn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = timerMode === 'countdown' ? 90 : 0;
+      updateTimerUI();
+    });
+    document.querySelectorAll('.timer-preset').forEach((btn) => {
+      btn.addEventListener('click', () => startRestTimer(Number(btn.dataset.preset)));
+    });
+    document.getElementById('timer-stopwatch-btn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerMode = 'stopwatch';
+      timerSeconds = 0;
+      updateTimerUI();
+      toggleTimer();
+    });
+
+    document.getElementById('save-session-btn').addEventListener('click', () => {
+      const plan = WORKOUT_PLANS[state.activeWorkout];
+      const date = document.getElementById('session-date').value || new Date().toISOString().slice(0, 10);
+      const notes = document.getElementById('session-notes').value.trim();
+
+      const session = {
+        id: 'sess-' + Date.now(),
+        date,
+        workoutId: plan.id,
+        workoutName: plan.name,
+        notes,
+        exercises: plan.exercises.map((ex) => ({
+          id: ex.id,
+          name: ex.name,
+          sets: (draftSets[ex.id] || []).map((s) => ({
+            kg: Number(s.kg) || 0,
+            reps: Number(s.reps) || 0,
+            rpe: Number(s.rpe) || 0
+          }))
+        }))
+      };
+
+      state.workoutSessions.push(session);
+      saveState();
+
+      const totalSets = session.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0);
+      const maxLoad = Math.max(0, ...session.exercises.flatMap((ex) => (ex.sets || []).map((st) => Number(st.kg) || 0)));
+      enqueueSheetRow({
+        data: session.date,
+        semana: 'Transição/Base',
+        sessao: plan.name,
+        exercicio: `${session.exercises.length} exercícios (máx ${maxLoad} kg)`,
+        cargaOuPace: `${maxLoad} kg`,
+        repsOuDuracao: `${totalSets} séries`,
+        rpeRir: 'RPE ~8',
+        observacoes: notes || 'Registrado via Web App'
+      });
+
+      document.getElementById('session-notes').value = '';
+      showToast(`${plan.name} salvo no histórico!`);
+      renderExercises(plan);
+      flushSyncQueue(true);
+    });
+
+    ['run-duration', 'run-distance'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        const t = document.getElementById('run-duration').value;
+        const d = document.getElementById('run-distance').value;
+        document.getElementById('run-pace-preview').textContent = computePace(t, d);
+      });
+    });
+
+    document.getElementById('run-date').addEventListener('change', renderRecoveryAlert);
+
+    document.getElementById('run-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const run = {
+        id: 'run-' + Date.now(),
+        date: document.getElementById('run-date').value,
+        type: document.getElementById('run-type').value,
+        durationMin: Number(document.getElementById('run-duration').value),
+        distanceKm: Number(document.getElementById('run-distance').value),
+        rpe: Number(document.getElementById('run-rpe').value) || 6
+      };
+      state.runs.push(run);
+      saveState();
+
+      enqueueSheetRow({
+        data: run.date,
+        semana: 'Transição/Base',
+        sessao: 'Corrida de Rua',
+        exercicio: run.type,
+        cargaOuPace: computePace(run.durationMin, run.distanceKm),
+        repsOuDuracao: `${run.distanceKm} km · ${run.durationMin} min`,
+        rpeRir: `RPE ${run.rpe}`,
+        observacoes: 'Registrado via Web App'
+      });
+
+      e.target.reset();
+      document.getElementById('run-date').value = '2026-12-30';
+      document.getElementById('run-pace-preview').textContent = '--:-- /km';
+      renderRuns();
+      showToast('Corrida registrada!');
+      flushSyncQueue(true);
+    });
+
+    document.getElementById('exercise-filter').addEventListener('change', renderProgress);
+    document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      downloadFile('treino-corrida-backup.json', JSON.stringify(state, null, 2), 'application/json');
+      showToast('Backup JSON baixado.');
+    });
+
+    document.getElementById('import-json-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          state = { ...createSeedData(), ...imported };
+          saveState();
+          applyTheme();
+          initDraftSets(WORKOUT_PLANS[state.activeWorkout] || WORKOUT_PLANS.infA);
+          renderTreinoTab();
+          renderRuns();
+          renderAgenda();
+          renderProgress();
+          showToast('Backup JSON importado!');
+        } catch {
+          showToast('Arquivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      state = createSeedData();
+      saveState();
+      applyTheme();
+      initDraftSets(WORKOUT_PLANS[state.activeWorkout]);
+      renderTreinoTab();
+      renderRuns();
+      renderAgenda();
+      renderProgress();
+      showToast('Cache local limpo.');
+    });
+
+    document.getElementById('session-date').value = '2026-12-30';
+    document.getElementById('run-date').value = '2026-12-31';
+    applyTheme();
+    initDraftSets(WORKOUT_PLANS[state.activeWorkout] || WORKOUT_PLANS.infA);
+    renderTreinoTab();
+    renderRuns();
+    renderAgenda();
+    renderProgress();
+    updateTimerUI();
+    updateSyncStatusUI();
+    if (navigator.onLine && state.syncConfig.endpointUrl && state.syncConfig.token) {
+      flushSyncQueue(true);
+      pullFromAppsScript(true);
+    }
+  </script>
+</body>
+</html>
