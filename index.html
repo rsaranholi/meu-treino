@@ -1,15 +1,3 @@
-Aqui está o seu `index.html` completo já atualizado, pronto para copiar e colar no GitHub Pages.
-
-### O que foi alterado (preservando o layout congelado)
-
-1. **RPE removido das séries na aba Treino:** grade reorganizada para **Série (2) · Carga (4) · Reps/Seg (4) · Timer (2)**, payload sem `rpe` e `rpeRir: ''` na fila do Sheets (a aba Corridas continua com RPE intacto).
-2. **Rascunho persistente no `localStorage` (`treino_corrida_draft_v1`):** salva `sets` e o estado dos checks (`✓ Feito` / `Concluir`) a cada alteração; se fechar o Chrome Android sem querer, tudo volta ao reabrir.
-3. **Reset após salvar:** ao clicar em **Salvar sessão e sincronizar**, o rascunho daquela ficha é limpo para o próximo treino começar zerado.
-4. **Atualização automática da Agenda:** ao salvar um treino ou corrida, se a data coincidir com um dia da **Semana de Transição**, o status muda automaticamente para **Concluído** e a aba `#agenda` é re-renderizada.
-5. **Timer inline no botão de descanso:** cada botão `Xs` exibe a contagem regressiva compacta (`2:00` → `1:59` → `59s`) sem precisar voltar ao topo, mantendo o timer principal sincronizado.
-6. **Correção do link de favicon:** ajustado o atributo `xmlns` que estava colado com sintaxe de Markdown.
-
-```html
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
 <head>
