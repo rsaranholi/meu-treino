@@ -242,6 +242,7 @@ export async function flushSyncQueue(currentState, onStatus) {
   let sentCount = 0;
 
   for (const item of queue) {
+    const payload = item.payload ?? item;
     try {
       const resp = await fetch(endpointUrl, {
         method: 'POST',
@@ -249,11 +250,11 @@ export async function flushSyncQueue(currentState, onStatus) {
         body: JSON.stringify({
           token,
           action: 'append',
-          row: item.payload ?? item
+          item: payload
         })
       });
       const data = await resp.json().catch(() => null);
-      if (resp.ok && (!data || data.ok !== false)) {
+      if (resp.ok && data && data.ok === true) {
         sentCount += 1;
       } else {
         remaining.push(item);
@@ -265,7 +266,11 @@ export async function flushSyncQueue(currentState, onStatus) {
 
   saveSyncQueue(remaining);
   if (typeof onStatus === 'function') {
-    onStatus(remaining.length ? `Restam ${remaining.length} pendente(s).` : 'Fila enviada com sucesso.');
+    onStatus(
+      remaining.length
+        ? `Restam ${remaining.length} pendente(s) (verifique token/resposta do Apps Script).`
+        : 'Fila enviada com sucesso.'
+    );
   }
   return { ok: remaining.length === 0, sentCount, remainingCount: remaining.length };
 }
@@ -314,8 +319,8 @@ export async function deleteSheetRowOnServer(syncConfig, rowIndex) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         token,
-        action: 'deleteRow',
-        rowIndex
+        action: 'delete',
+        rowIndex: Number(rowIndex)
       })
     });
     return await resp.json();
