@@ -41,7 +41,10 @@
         <button id="flush-btn" type="button" class="px-3 py-2 rounded-xl bg-lime-500/20 hover:bg-lime-500/30 border border-lime-500/30 text-xs font-semibold text-lime-200 transition">
           Enviar fila
         </button>
-        <button type="button" data-sub="historico" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-500/30 text-slate-500/30 text-xs font-semibold">Histórico</button>
+        <button id="history-nav-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0 transition">
+        Histórico
+        </button>
+        
       </div>
         <button
           id="theme-toggle"
@@ -132,6 +135,7 @@
       <a href="./progresso.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">Progresso</a>
     </div>
   </nav>
+  
 <script type="module">
     import { loadState, saveState, loadSyncQueue, saveSyncQueue } from './js/app-storage.js';
     import * as appSync from './js/app-sync.js';
@@ -379,20 +383,37 @@
       });
     }
 
-    function setActiveSubTab(target) {
-      ['prs', 'fichas', 'historico'].forEach((s) => {
-        const el = document.getElementById(`sub-${s}`);
-        if (el) el.classList.toggle('hidden', s !== target);
-      });
-      document.querySelectorAll('.sub-btn').forEach((b) => {
-        const active = b.dataset.sub === target;
-        b.className = active
-          ? 'sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0'
-          : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
-      });
-      if (target === 'fichas') renderVolumeSvg(state.workoutSessions);
-      if (target === 'historico') renderHistoryByDate();
-    }
+    function syncHistoryButtonState(isActive) {
+  const histBtn = document.getElementById('history-nav-btn');
+  if (!histBtn) return;
+  histBtn.className = isActive
+    ? 'px-3.5 py-2 rounded-xl bg-sky-500/20 border border-sky-400 text-sky-200 text-xs font-bold shrink-0 transition'
+    : 'px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0 transition';
+}
+
+function setActiveSubTab(target) {
+  ['prs', 'fichas', 'historico'].forEach((s) => {
+    const el = document.getElementById(`sub-${s}`);
+    if (el) el.classList.toggle('hidden', s !== target);
+  });
+
+  document.querySelectorAll('.sub-btn').forEach((b) => {
+    const active = b.dataset.sub === target;
+    b.className = active
+      ? 'sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0'
+      : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
+  });
+
+  syncHistoryButtonState(target === 'historico');
+
+  if (target === 'fichas') renderVolumeSvg(state.workoutSessions);
+  if (target === 'historico') renderHistoryByDate();
+}
+
+document.getElementById('history-nav-btn')?.addEventListener('click', (e) => {
+  e.currentTarget.blur();
+  setActiveSubTab('historico');
+});
 
     function renderAll() {
       const queue = loadSyncQueue();
