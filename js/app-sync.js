@@ -101,6 +101,80 @@ function parseSetsFromRow(cargaRaw, repsRaw, fallbackSetsCount = 1) {
     ? Array.from({ length: fallbackSetsCount }, () => ({ kg, reps: 0 }))
     : [];
 }
+
+function normalizeRunId(date, distanceKm, sessaoRaw) {
+  const cleanSessao = String(sessaoRaw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  return `sheet-run-${date}-${Number(distanceKm) || 0}-${cleanSessao}`;
+}
+
+export function syncRunsFromSheetRows(state, rows = []) {
+  const currentRuns = Array.isArray(state.runs) ? [...state.runs] : [];
+  const localOnly = currentRuns.filter((r) => !r.fromSheet);
+  const sheetRunsByKey = new Map();
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] || {};
+    const sessaoRaw = String(row.sessao ?? row.Sessao ?? row.tipo ?? '').trim();
+    const lowerSessao = sessaoRaw.toLowerCase();
+
+    const isRun =
+      lowerSessao.includes('corrida') ||
+      lowerSessao.includes('rodagem') ||
+      lowerSessao.includes('tiro') ||
+      lowerSessao.includes('run');
+    if (!isRun) continue;
+
+    const date = normalizeDateIso(row.data ?? row.Data);
+    if (!date) continue;
+
+    const rowIndex = row.rowIndex ?? row.linha ?? i + 2;
+    const exercicio = String(row.exercicio ?? row.Exercicio ?? sessaoRaw).trim();
+    const paceRaw = String(row.cargaOuPace ?? row.pace ?? '').trim();
+    const duracaoRaw = String(row.repsOuDuracao ?? row.duracao ?? '').trim();
+    const obs = String(row.observacoes ?? row.obs ?? '').trim();
+
+    const distanceMatch = `${exercicio} ${duracaoRaw} ${obs}`
+      .replace(',', '.')
+      .match(/(\d+(?:\.\d+)?)\s*km/i);
+    const distanceKm = distanceMatch ? Number(distanceMatch[1]) : parseNumber(duracaoRaw, 0);
+
+    // Inclui pace, duração e linha para não descartar duas corridas no mesmo dia
+    const key = `${date}|${distanceKm}|${lowerSessao}|${paceRaw}|${duracaoRaw}|${rowIndex}`;
+    if (sheetRunsByKey.has(key)) continue;
+
+    sheetRunsByKey.set(key, {
+      id: `sheet-run-${date}-${rowIndex}`,
+      date,
+      type: sessaoRaw || 'Corrida',
+      title: exercicio || sessaoRaw || 'Corrida',
+      distanceKm,
+      pace: paceRaw,
+      duration: duracaoRaw,
+      notes: obs,
+      rowIndex,
+      fromSheet: true
+    });
+  }
+
+  const merged = new Map();
+  for (const run of localOnly) {
+    const fallbackKey = `${normalizeDateIso(run.date)}|${Number(run.distanceKm) || 0}|${String(run.type || run.title || '').toLowerCase().trim()}|${run.pace || ''}|${run.duration || ''}|local-${run.id || ''}`;
+    merged.set(fallbackKey, run);
+  }
+  for (const [key, run] of sheetRunsByKey.entries()) {
+    merged.set(key, run);
+  }
+
+  state.runs = Array.from(merged.values()).sort((a, b) =>
+    String(a.date).localeCompare(String(b.date))
+  );
+  return state.runs;
+}
+
 function buildLastLoadsMap(sessions = []) {
   const lastLoads = {};
   const sorted = [...sessions].sort((a, b) =>
