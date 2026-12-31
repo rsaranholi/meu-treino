@@ -283,11 +283,14 @@ async function handlePullSync(silent = false) {
     const res = await appSync.pullFromAppsScript(state, (msg) => updateSyncStatusUI(msg));
     isSyncing = false;
     state = loadState();
-    if (res.ok) {
+   if (res.ok) {
+      const currentPlan = WORKOUT_PLANS[state.activeWorkout] || WORKOUT_PLANS.infA;
+      initDraftSets(currentPlan, false);
+      renderTreinoTab();
       renderRuns();
       renderAgenda();
       updateSyncStatusUI(`Histórico atualizado (${Array.isArray(res.rows) ? res.rows.length : 0} linhas do Sheets).`);
-      if (!silent) showToast('Histórico puxado do Google Sheets!');
+      if (!silent) showToast('Histórico e cargas atualizados!');
     } else {
       updateSyncStatusUI(`Falha ao puxar: ${res.error || 'erro desconhecido'}`);
     }
@@ -459,19 +462,43 @@ function toggleTimer() {
   updateTimerUI();
 }
 
-function getLastExerciseEntry(exerciseId) {
+function normalizeExerciseKey(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function getLastExerciseEntry(exOrId) {
+  const exerciseId = typeof exOrId === 'string' ? exOrId : exOrId?.id;
+  const exerciseName = typeof exOrId === 'object' ? exOrId?.name : '';
+  const nameKey = normalizeExerciseKey(exerciseName);
+
   for (let i = state.workoutSessions.length - 1; i >= 0; i--) {
     const s = state.workoutSessions[i];
-    const found = (s.exercises || []).find((e) => e.id === exerciseId);
-    if (found && found.sets && found.sets.length > 0) {
+    const found = (s.exercises || []).find((e) => {
+      if (exerciseId && e.id === exerciseId) return true;
+      if (nameKey && normalizeExerciseKey(e.name) === nameKey) return true;
+      return false;
+    });
+    if (found && Array.isArray(found.sets) && found.sets.length > 0) {
       return { date: s.date, sets: found.sets };
     }
+  }
+
+  // Fallback: mapa lastLoads hidratado pelo app-sync.js ao puxar do Sheets
+  const lastLoads = state.lastLoads || {};
+  const fromMap = (exerciseId && lastLoads[exerciseId]) || (nameKey && lastLoads[nameKey]);
+  if (fromMap && Array.isArray(fromMap.sets) && fromMap.sets.length > 0) {
+    return { date: fromMap.date || '', sets: fromMap.sets };
   }
   return null;
 }
 
 function getProgressionSuggestion(ex) {
-  const last = getLastExerciseEntry(ex.id);
+  const last = getLastExerciseEntry(ex);
   if (!last) {
     return { text: 'Linha de base: registre carga e reps', tone: 'text-slate-400 bg-slate-800/80' };
   }
@@ -509,7 +536,7 @@ function initDraftSets(plan, forceFresh = false) {
       return;
     }
 
-    const last = getLastExerciseEntry(ex.id);
+   const last = getLastExerciseEntry(ex);
     const baseKg = last ? (last.sets[0]?.kg ?? '') : '';
     const baseReps = last ? (last.sets[0]?.reps ?? ex.minReps) : ex.minReps;
     draftSets[ex.id] = Array.from({ length: ex.sets }, (_, idx) => ({
@@ -879,7 +906,7 @@ function bindEvents() {
     toggleTimer();
   });
 
-  document.getElementById('save-session-btn').addEventListener('click', () => {
+document.getElementById('save-session-btn').addEventListener('click', () => {
     const plan = WORKOUT_PLANS[state.activeWorkout] || WORKOUT_PLANS.infA;
     const date = document.getElementById('session-date').value || new Date().toISOString().slice(0, 10);
     const notes = document.getElementById('session-notes').value.trim();
@@ -908,18 +935,22 @@ function bindEvents() {
     initDraftSets(plan, true);
     persistState();
 
-    const totalSets = session.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0);
-    const maxLoad = Math.max(0, ...session.exercises.flatMap((ex) => (ex.sets || []).map((st) => Number(st.kg) || 0)));
-    enqueueSheetRowSafe({
-      data: session.date,
-      semana: 'Transição/Base',
-      sessao: plan.name,
-      exercicio: `${session.exercises.length} exercícios (máx ${maxLoad} kg)`,
-      cargaOuPace: `${maxLoad} kg`,
-      repsOuDuracao: `${totalSets} séries`,
-      rpeRir: '',
-      observacoes: notes || 'Registrado via Web App'
-    }, (msg) => updateSyncStatusUI(msg));
+  session.exercises.forEach((ex) => {
+      const validSets = (ex.sets || []).filter((st) => Number(st.kg) > 0 || Number(st.reps) > 0);
+      if (!validSets.length) return;
+      const maxKg = Math.max(0, ...validSets.map((st) => Number(st.kg) || 0));
+      const repsList = validSets.map((st) => Number(st.reps) || 0).join(', ');
+      enqueueSheetRowSafe({
+        data: session.date,
+        semana: 'Transição/Base',
+        sessao: plan.name,
+        exercicio: ex.name,
+        cargaOuPace: `${maxKg} kg`,
+        repsOuDuracao: repsList,
+        rpeRir: '',
+        observacoes: notes || 'Registrado via Web App'
+      }, (msg) => updateSyncStatusUI(msg));
+    });
 
     document.getElementById('session-notes').value = '';
     showToast(`${plan.name} salvo no histórico!`);
@@ -929,7 +960,7 @@ function bindEvents() {
     handleFlushQueue(true);
   });
 
-  ['run-duration', 'run-distance'].forEach((id) => {
+['run-duration', 'run-distance'].forEach((id) => {
     document.getElementById(id).addEventListener('input', () => {
       const t = document.getElementById('run-duration').value;
       const d = document.getElementById('run-distance').value;
