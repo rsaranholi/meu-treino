@@ -125,7 +125,10 @@ export function syncRunsFromSheetRows(state, rows = []) {
       lowerSessao.includes('corrida') ||
       lowerSessao.includes('rodagem') ||
       lowerSessao.includes('tiro') ||
-      lowerSessao.includes('run');
+      lowerSessao.includes('run') ||
+      lowerSessao.includes('cardio') ||
+      lowerSessao.includes('esteira') ||
+      lowerSessao.includes('caminhada');
     if (!isRun) continue;
 
     const date = normalizeDateIso(row.data ?? row.Data);
@@ -142,7 +145,6 @@ export function syncRunsFromSheetRows(state, rows = []) {
       .match(/(\d+(?:\.\d+)?)\s*km/i);
     const distanceKm = distanceMatch ? Number(distanceMatch[1]) : parseNumber(duracaoRaw, 0);
 
-    // Inclui pace, duração e linha para não descartar duas corridas no mesmo dia
     const key = `${date}|${distanceKm}|${lowerSessao}|${paceRaw}|${duracaoRaw}|${rowIndex}`;
     if (sheetRunsByKey.has(key)) continue;
 
@@ -154,6 +156,7 @@ export function syncRunsFromSheetRows(state, rows = []) {
       distanceKm,
       pace: paceRaw,
       duration: duracaoRaw,
+      durationMin: parseNumber(duracaoRaw, 0),
       notes: obs,
       rowIndex,
       fromSheet: true
