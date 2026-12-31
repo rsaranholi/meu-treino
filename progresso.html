@@ -132,14 +132,14 @@
       <a href="./progresso.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">Progresso</a>
     </div>
   </nav>
-
 <script type="module">
     import { loadState, saveState, loadSyncQueue, saveSyncQueue } from './js/app-storage.js';
     import * as appSync from './js/app-sync.js';
-  
-    let state = loadState() || { workoutSessions: [], runs: [], syncConfig: {} };
+
+    let state = loadState() || { workoutSessions: [], runs: [], syncConfig: {}, theme: 'dark' };
     state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
     state.runs = Array.isArray(state.runs) ? state.runs : [];
+    state.syncConfig = state.syncConfig && typeof state.syncConfig === 'object' ? state.syncConfig : {};
 
     const msgEl = document.getElementById('sync-msg');
     let expandedDate = null;
@@ -184,6 +184,14 @@
       return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : (iso || 'Sem data');
     }
 
+    function parseSummaryLoadKg(summary) {
+      const text = String(summary || '');
+      const match = text.match(/(\d+(?:[.,]\d+)?)\s*kg/i);
+      if (!match) return 0;
+      const val = Number(match[1].replace(',', '.'));
+      return Number.isFinite(val) ? val : 0;
+    }
+
     function renderVolumeSvg(sessions) {
       const svg = document.getElementById('chart-volume');
       if (!svg) return;
@@ -196,6 +204,10 @@
             for (const st of ex.sets || []) {
               vol += (Number(st.kg) || 0) * (Number(st.reps) || 0);
             }
+          }
+          if (vol <= 0) {
+            const fallbackKg = Number(s.maxLoadKg) || parseSummaryLoadKg(s.summary);
+            if (fallbackKg > 0) vol = fallbackKg * 10;
           }
           const dateShort = String(s.date || '').slice(5).split('-').reverse().join('/');
           return {
@@ -261,12 +273,24 @@
     function computePRs(sessions) {
       const map = new Map();
       for (const s of sessions || []) {
-        for (const ex of s.exercises || []) {
-          const maxKg = Math.max(0, ...(ex.sets || []).map((st) => Number(st.kg) || 0));
-          if (maxKg <= 0) continue;
-          const prev = map.get(ex.id);
-          if (!prev || maxKg > prev.kg) {
-            map.set(ex.id, { name: ex.name, kg: maxKg, date: s.date });
+        const exList = Array.isArray(s.exercises) ? s.exercises : [];
+        if (exList.length) {
+          for (const ex of exList) {
+            const maxKg = Math.max(0, ...(ex.sets || []).map((st) => Number(st.kg) || 0));
+            if (maxKg <= 0) continue;
+            const prev = map.get(ex.id);
+            if (!prev || maxKg > prev.kg) {
+              map.set(ex.id, { name: ex.name, kg: maxKg, date: s.date });
+            }
+          }
+        } else {
+          const fallbackKg = Number(s.maxLoadKg) || parseSummaryLoadKg(s.summary);
+          if (fallbackKg > 0) {
+            const key = s.workoutName || 'Sessão';
+            const prev = map.get(key);
+            if (!prev || fallbackKg > prev.kg) {
+              map.set(key, { name: key, kg: fallbackKg, date: s.date });
+            }
           }
         }
       }
@@ -355,6 +379,21 @@
       });
     }
 
+    function setActiveSubTab(target) {
+      ['prs', 'fichas', 'historico'].forEach((s) => {
+        const el = document.getElementById(`sub-${s}`);
+        if (el) el.classList.toggle('hidden', s !== target);
+      });
+      document.querySelectorAll('.sub-btn').forEach((b) => {
+        const active = b.dataset.sub === target;
+        b.className = active
+          ? 'sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0'
+          : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
+      });
+      if (target === 'fichas') renderVolumeSvg(state.workoutSessions);
+      if (target === 'historico') renderHistoryByDate();
+    }
+
     function renderAll() {
       const queue = loadSyncQueue();
       const totalKm = (state.runs || []).reduce((acc, r) => acc + (Number(r.distanceKm) || 0), 0);
@@ -366,7 +405,7 @@
 
       const prs = computePRs(state.workoutSessions);
       const prsList = document.getElementById('prs-list');
-      document.getElementById('prs-status').textContent = prs.length ? `${prs.length} exercícios` : 'Sem cargas detalhadas';
+      document.getElementById('prs-status').textContent = prs.length ? `${prs.length} registros` : 'Sem cargas detalhadas';
       prsList.innerHTML = prs.length
         ? prs.map((p) => `
             <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
@@ -398,58 +437,7 @@
       renderHistoryByDate();
     }
 
-    document.querySelectorAll('.sub-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.sub;
-        ['prs', 'fichas', 'historico'].forEach((s) => {
-          const el = document.getElementById(`sub-${s}`);
-          if (el) el.classList.toggle('hidden', s !== target);
-        });
-        document.querySelectorAll('.sub-btn').forEach((b) => {
-          const active = b.dataset.sub === target;
-          b.className = active
-            ? 'sub-btn px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400 text-sky-300 text-xs font-bold shrink-0'
-            : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
-        });
-        if (target === 'fichas') renderVolumeSvg(state.workoutSessions);
-        if (target === 'historico') renderHistoryByDate();
-      });
-    });
-
-    document.getElementById('pull-btn').addEventListener('click', async () => {
-      const res = await pullSafe(state, (t) => { msgEl.textContent = t; });
-      if (!res?.ok) msgEl.textContent = res?.error || 'Falha ao puxar do Sheets.';
-      state = loadState() || state;
-      state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
-      state.runs = Array.isArray(state.runs) ? state.runs : [];
-      renderAll();
-    });
-
-    document.getElementById('flush-btn').addEventListener('click', async () => {
-      await flushSafe(state, (t) => { msgEl.textContent = t; });
-      state = loadState() || state;
-      state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
-      state.runs = Array.isArray(state.runs) ? state.runs : [];
-      renderAll();
-    });
-
-    renderAll();
-
-    if (navigator.onLine && state.syncConfig?.endpointUrl && state.syncConfig?.token) {
-      pullSafe(state, (t) => { msgEl.textContent = t; })
-        .then((res) => {
-          if (res && res.ok === false) msgEl.textContent = res.error || 'Falha ao puxar do Sheets.';
-          state = loadState() || state;
-          state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
-          state.runs = Array.isArray(state.runs) ? state.runs : [];
-          renderAll();
-        })
-        .catch((err) => {
-          msgEl.textContent = `Erro no pull: ${String(err)}`;
-          renderAll();
-        });
-        }
-      function applyTheme() {
+    function applyTheme() {
       const isDark = state.theme !== 'light';
       document.documentElement.classList.toggle('dark', isDark);
       document.body.className = isDark
@@ -458,15 +446,60 @@
       document.getElementById('icon-sun')?.classList.toggle('hidden', !isDark);
       document.getElementById('icon-moon')?.classList.toggle('hidden', isDark);
     }
-    
+
+    document.querySelectorAll('.sub-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setActiveSubTab(btn.dataset.sub);
+      });
+    });
+
     document.getElementById('theme-toggle')?.addEventListener('click', () => {
       state.theme = state.theme === 'light' ? 'dark' : 'light';
       saveState(state);
       applyTheme();
     });
-    
-    applyTheme();
-  </script>
 
+    document.getElementById('pull-btn')?.addEventListener('click', async () => {
+      if (msgEl) msgEl.textContent = 'Consultando planilha...';
+      const res = await pullSafe(state, (t) => { if (msgEl) msgEl.textContent = t; });
+      state = loadState() || state;
+      state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+      state.runs = Array.isArray(state.runs) ? state.runs : [];
+      renderAll();
+      if (msgEl) {
+        msgEl.textContent = res?.ok
+          ? `Sincronizado: ${state.workoutSessions.length} sessão(ões) · ${state.runs.length} corrida(s).`
+          : (res?.error || 'Falha ao puxar do Sheets.');
+      }
+    });
+
+    document.getElementById('flush-btn')?.addEventListener('click', async () => {
+      await flushSafe(state, (t) => { if (msgEl) msgEl.textContent = t; });
+      state = loadState() || state;
+      state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+      state.runs = Array.isArray(state.runs) ? state.runs : [];
+      renderAll();
+    });
+
+    applyTheme();
+    renderAll();
+
+    if (navigator.onLine && state.syncConfig?.endpointUrl && state.syncConfig?.token) {
+      pullSafe(state, (t) => { if (msgEl) msgEl.textContent = t; })
+        .then((res) => {
+          state = loadState() || state;
+          state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+          state.runs = Array.isArray(state.runs) ? state.runs : [];
+          renderAll();
+          if (msgEl && res?.ok === false) {
+            msgEl.textContent = res.error || 'Falha ao puxar do Sheets.';
+          }
+        })
+        .catch((err) => {
+          if (msgEl) msgEl.textContent = `Erro no pull: ${String(err)}`;
+          renderAll();
+        });
+    }
+  </script>
 </body>
 </html>
