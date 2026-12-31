@@ -116,15 +116,10 @@ export function syncRunsFromSheetRows(state, rows = []) {
   const localOnly = currentRuns.filter((r) => !r.fromSheet);
   const sheetRunsByKey = new Map();
 
-  const normalizeRunKey = (date, distanceKm, label) => {
-    const cleanLabel = String(label || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/\s+/g, ' ')
-      .trim();
+  // Chave apenas por data + distância para casar "Z2 Leve" local com "Corrida de Rua" do Sheets
+  const normalizeRunKey = (date, distanceKm) => {
     const dist = Number(distanceKm) || 0;
-    return `${normalizeDateIso(date)}|${dist.toFixed(1)}|${cleanLabel}`;
+    return `${normalizeDateIso(date)}|${dist.toFixed(1)}`;
   };
 
   for (let i = 0; i < rows.length; i++) {
@@ -146,7 +141,7 @@ export function syncRunsFromSheetRows(state, rows = []) {
     if (!date) continue;
 
     const rowIndex = row.rowIndex ?? row.linha ?? i + 2;
-    const exercicio = String(row.exercicio ?? row.Exercicio ?? sessaoRaw).trim();
+    const exercicio = String(row.exercicio ?? row.Exercicio ?? '').trim();
     const paceRaw = String(row.cargaOuPace ?? row.pace ?? '').trim();
     const duracaoRaw = String(row.repsOuDuracao ?? row.duracao ?? '').trim();
     const obs = String(row.observacoes ?? row.obs ?? '').trim();
@@ -156,13 +151,17 @@ export function syncRunsFromSheetRows(state, rows = []) {
       .match(/(\d+(?:\.\d+)?)\s*km/i);
     const distanceKm = distanceMatch ? Number(distanceMatch[1]) : parseNumber(duracaoRaw, 0);
 
-    const semanticKey = normalizeRunKey(date, distanceKm, sessaoRaw || exercicio);
-    const mapKey = `${semanticKey}|row-${rowIndex}`;
+    // Prefere o nome específico (ex.: "Z2 Leve") quando existir na coluna Exercício
+    const displayType = exercicio && !exercicio.toLowerCase().includes('corrida de rua')
+      ? exercicio
+      : (sessaoRaw || 'Corrida');
+
+    const mapKey = `${normalizeRunKey(date, distanceKm)}|row-${rowIndex}`;
 
     sheetRunsByKey.set(mapKey, {
       id: `sheet-run-${date}-${rowIndex}`,
       date,
-      type: sessaoRaw || 'Corrida',
+      type: displayType,
       title: exercicio || sessaoRaw || 'Corrida',
       distanceKm,
       pace: paceRaw,
@@ -174,17 +173,16 @@ export function syncRunsFromSheetRows(state, rows = []) {
     });
   }
 
-  // Coleta as chaves semânticas que já vieram da planilha
   const sheetSemanticKeys = new Set(
     Array.from(sheetRunsByKey.values()).map((r) =>
-      normalizeRunKey(r.date, r.distanceKm, r.type || r.title)
+      normalizeRunKey(r.date, r.distanceKm)
     )
   );
 
   const merged = new Map();
-  // Só mantém corrida local se ela ainda não existir na planilha
+  // Descarta a cópia local se já houver uma corrida na mesma data e distância no Sheets
   for (const run of localOnly) {
-    const semKey = normalizeRunKey(run.date, run.distanceKm, run.type || run.title);
+    const semKey = normalizeRunKey(run.date, run.distanceKm);
     if (sheetSemanticKeys.has(semKey)) continue;
     merged.set(`local-${run.id || semKey}`, run);
   }
