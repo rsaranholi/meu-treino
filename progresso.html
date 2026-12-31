@@ -123,13 +123,34 @@
     </div>
   </main>
 
-  <!-- Barra de Navegação Inferior Fixa -->
+ <!-- Barra de Navegação Inferior Fixa -->
   <nav class="fixed bottom-0 inset-x-0 w-full shrink-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
     <div class="max-w-3xl mx-auto grid grid-cols-4 px-2 py-1.5">
-      <a href="./index.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">Treino</a>
-      <a href="./index.html#corridas" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">Corridas</a>
-      <a href="./index.html#agenda" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">Agenda</a>
-      <a href="./progresso.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">Progresso</a>
+      <a href="./index.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"></path>
+        </svg>
+        Treino
+      </a>
+      <a href="./index.html#corridas" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M13 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 21l3-6 4 2 2 4M6 12l4-3 4 2 4-2"></path>
+        </svg>
+        Corridas
+      </a>
+      <a href="./index.html#agenda" class="flex flex-col items-center justify-center py-2 rounded-xl text-slate-400 hover:text-slate-200 font-medium text-xs transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <path d="M16 2v4M8 2v4M3 10h18"></path>
+        </svg>
+        Agenda
+      </a>
+      <a href="./progresso.html" class="flex flex-col items-center justify-center py-2 rounded-xl text-sky-400 bg-sky-500/10 font-semibold text-xs transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M3 3v18h18M7 14l4-4 3 3 6-6"></path>
+        </svg>
+        Progresso
+      </a>
     </div>
   </nav>
     <script type="module" src="./js/progresso-app.js"></script>
