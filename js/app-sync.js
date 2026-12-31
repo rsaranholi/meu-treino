@@ -64,12 +64,17 @@ function normalizeExerciseId(name) {
 function parseSetsFromRow(cargaRaw, repsRaw) {
   const kg = parseNumber(cargaRaw, 0);
   const repsText = String(repsRaw ?? '').trim();
-  const repsNums = repsText.match(/\d+/g);
 
-  if (repsNums && repsNums.length > 1 && repsText.includes(',')) {
-    return repsNums.map((r) => ({ kg, reps: Number(r) || 0 }));
+  // Evita que uma data/ano solto do Sheets (ex.: "2012" ou "12/12/2012") vire 2012 reps
+  if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(repsText)) {
+    const parts = repsText.split('/').map((n) => Number(n));
+    const looksLikeYear = parts.some((n) => n >= 1900 && n <= 2100);
+    if (looksLikeYear) {
+      return kg > 0 ? [{ kg, reps: 0 }] : [];
+    }
   }
 
+  // Formato "3x12"
   const multMatch = repsText.toLowerCase().match(/(\d+)\s*x\s*(\d+)/);
   if (multMatch) {
     const count = Math.min(10, Math.max(1, Number(multMatch[1]) || 1));
@@ -77,8 +82,20 @@ function parseSetsFromRow(cargaRaw, repsRaw) {
     return Array.from({ length: count }, () => ({ kg, reps }));
   }
 
+  // Listas separadas por vírgula, ponto e vírgula ou barra (ex.: "12, 12, 12")
+  if (/[,;/]/.test(repsText)) {
+    const parts = repsText
+      .split(/[,;/]+/)
+      .map((p) => parseNumber(p, NaN))
+      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 200);
+    if (parts.length > 1) {
+      return parts.map((reps) => ({ kg, reps }));
+    }
+  }
+
   const reps = parseNumber(repsText, 0);
-  return kg > 0 || reps > 0 ? [{ kg, reps }] : [];
+  const safeReps = reps > 200 ? 0 : reps;
+  return kg > 0 || safeReps > 0 ? [{ kg, reps: safeReps }] : [];
 }
 
 function buildLastLoadsMap(sessions = []) {
