@@ -52,12 +52,69 @@ function parseNumber(val, fallback = 0) {
   return cleaned ? Number(cleaned[0]) : fallback;
 }
 
+function normalizeExerciseId(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'exercicio';
+}
+
+function parseSetsFromRow(cargaRaw, repsRaw) {
+  const kg = parseNumber(cargaRaw, 0);
+  const repsText = String(repsRaw ?? '').trim();
+  const repsNums = repsText.match(/\d+/g);
+
+  // Ex.: "10, 10, 8" -> 3 séries com mesmo kg
+  if (repsNums && repsNums.length > 1 && repsText.includes(',')) {
+    return repsNums.map((r) => ({ kg, reps: Number(r) || 0 }));
+  }
+
+  // Ex.: "3x10" -> 3 séries de 10 reps
+  const multMatch = repsText.toLowerCase().match(/(\d+)\s*x\s*(\d+)/);
+  if (multMatch) {
+    const count = Math.min(10, Math.max(1, Number(multMatch[1]) || 1));
+    const reps = Number(multMatch[2]) || 0;
+    return Array.from({ length: count }, () => ({ kg, reps }));
+  }
+
+  const reps = parseNumber(repsText, 0);
+  return kg > 0 || reps > 0 ? [{ kg, reps }] : [];
+}
+
+function buildLastLoadsMap(sessions = []) {
+  const lastLoads = {};
+  const sorted = [...sessions].sort((a, b) =>
+    String(a.date).localeCompare(String(b.date))
+  );
+  for (const s of sorted) {
+    for (const ex of s.exercises || []) {
+      const sets = Array.isArray(ex.sets) ? ex.sets : [];
+      const maxKg = Math.max(0, ...sets.map((st) => Number(st.kg) || 0));
+      if (maxKg <= 0) continue;
+      const lastSet = sets[sets.length - 1] || { kg: maxKg, reps: 0 };
+      const key = ex.id || normalizeExerciseId(ex.name);
+      lastLoads[key] = {
+        name: ex.name,
+        kg: maxKg,
+        reps: Number(lastSet.reps) || 0,
+        date: s.date,
+        sets
+      };
+    }
+  }
+  return lastLoads;
+}
+
 export function syncSessionsFromSheetRows(state, rows = []) {
-  const currentSessions = Array.isArray(state.workoutSessions) ? [...state.workoutSessions] : [];
+  const currentSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
+  // Mantém apenas sessões locais que ainda não vieram da planilha
+  const localOnly = currentSessions.filter((s) => !s.fromSheet);
   const byKey = new Map();
 
-  for (const sess of currentSessions) {
-    const key = sess.sheetKey || `${normalizeDateIso(sess.date)}|${sess.workoutId || sess.workoutName}|${sess.rowIndex || ''}`;
+  for (const sess of localOnly) {
+    const key = `${normalizeDateIso(sess.date)}|${sess.workoutId || sess.workoutName}`;
     byKey.set(key, sess);
   }
 
@@ -77,29 +134,68 @@ export function syncSessionsFromSheetRows(state, rows = []) {
     const carga = String(row.cargaOuPace ?? row.carga ?? '').trim();
     const repsDur = String(row.repsOuDuracao ?? row.reps ?? '').trim();
     const obs = String(row.observacoes ?? row.obs ?? '').trim();
-    const sheetKey = `${date}|${plan?.workoutId || sessaoRaw}|${exercicio}|${rowIndex}`;
 
-    const existing = byKey.get(sheetKey);
-    const hydrated = {
-      id: existing?.id || `sheet-sess-${sheetKey}`,
-      date,
-      workoutId: plan?.workoutId || existing?.workoutId || 'custom',
-      workoutName: plan?.workoutName || String(sessaoRaw).trim() || 'Treino',
-      notes: obs || existing?.notes || '',
-      maxLoadKg: parseNumber(carga, existing?.maxLoadKg || 0),
-      summary: [exercicio, carga, repsDur].filter(Boolean).join(' · '),
-      exercises: Array.isArray(existing?.exercises) ? existing.exercises : [],
-      rowIndex,
-      sheetKey,
-      fromSheet: true
-    };
+    // Chave por DIA + FICHA (não por linha de exercício)
+    const workoutId = plan?.workoutId || 'custom';
+    const workoutName = plan?.workoutName || String(sessaoRaw).trim() || 'Treino';
+    const sessionKey = `${date}|${workoutId}`;
 
-    byKey.set(sheetKey, { ...existing, ...hydrated });
+    let session = byKey.get(sessionKey);
+    if (!session) {
+      session = {
+        id: `sheet-sess-${sessionKey}`,
+        date,
+        workoutId,
+        workoutName,
+        notes: '',
+        maxLoadKg: 0,
+        summary: '',
+        exercises: [],
+        rowIndices: [],
+        sheetKey: sessionKey,
+        fromSheet: true
+      };
+      byKey.set(sessionKey, session);
+    }
+
+    if (!Array.isArray(session.exercises)) session.exercises = [];
+    if (!Array.isArray(session.rowIndices)) session.rowIndices = [];
+    session.rowIndices.push(rowIndex);
+
+    if (obs) {
+      session.notes = session.notes ? `${session.notes} · ${obs}` : obs;
+    }
+
+    const kgVal = parseNumber(carga, 0);
+    if (kgVal > (session.maxLoadKg || 0)) {
+      session.maxLoadKg = kgVal;
+    }
+
+    if (exercicio) {
+      const exId = normalizeExerciseId(exercicio);
+      const sets = parseSetsFromRow(carga, repsDur);
+      const existingEx = session.exercises.find((e) => e.id === exId);
+      if (existingEx) {
+        existingEx.sets.push(...sets);
+      } else {
+        session.exercises.push({
+          id: exId,
+          name: exercicio,
+          sets
+        });
+      }
+    }
+
+    const lineSummary = [exercicio, carga, repsDur].filter(Boolean).join(' · ');
+    if (lineSummary) {
+      session.summary = session.summary ? `${session.summary} | ${lineSummary}` : lineSummary;
+    }
   }
 
   state.workoutSessions = Array.from(byKey.values()).sort((a, b) =>
     String(a.date).localeCompare(String(b.date))
   );
+  state.lastLoads = buildLastLoadsMap(state.workoutSessions);
   return state.workoutSessions;
 }
 
@@ -125,7 +221,6 @@ export async function pullFromAppsScript(currentState, onStatus) {
   const rows = Array.isArray(data.rows) ? data.rows : [];
   syncSessionsFromSheetRows(baseState, rows);
 
-  // Mantém a reidratação de corridas que você já usa, sem descartar workoutSessions
   if (typeof syncRunsFromSheetRows === 'function') {
     syncRunsFromSheetRows(baseState, rows);
   }
