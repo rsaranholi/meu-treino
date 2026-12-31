@@ -250,18 +250,7 @@ export async function flushSyncQueue(currentState, onStatus) {
   const baseState = currentState || loadState();
   const { endpointUrl, token } = baseState.syncConfig || {};
   const queue = loadSyncQueue();
-  const data = await resp.json().catch(() => null);
-      if (resp.ok && data && data.ok === true) {
-        sentCount += 1;
-      } else {
-        console.warn('Falha ao enviar item para o Sheets:', { status: resp.status, data, payload });
-        remaining.push(item);
-      }
-    } catch (err) {
-      console.warn('Erro de rede no POST do Sheets:', err);
-      remaining.push(item);
-    }
-  
+
   if (!queue.length) {
     if (typeof onStatus === 'function') onStatus('Nenhuma pendência na fila.');
     return { ok: true, sentCount: 0 };
@@ -290,9 +279,11 @@ export async function flushSyncQueue(currentState, onStatus) {
       if (resp.ok && data && data.ok === true) {
         sentCount += 1;
       } else {
+        console.warn('Falha ao enviar item para o Sheets:', { status: resp.status, data, payload });
         remaining.push(item);
       }
-    } catch {
+    } catch (err) {
+      console.warn('Erro de rede no POST do Sheets:', err);
       remaining.push(item);
     }
   }
