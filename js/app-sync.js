@@ -107,13 +107,9 @@ function buildLastLoadsMap(sessions = []) {
 
 export function syncSessionsFromSheetRows(state, rows = []) {
   const currentSessions = Array.isArray(state.workoutSessions) ? [...state.workoutSessions] : [];
+  // 1) Separa o que já veio da planilha do que é puramente local
   const localOnly = currentSessions.filter((s) => !s.fromSheet);
-  const byKey = new Map();
-
-  for (const sess of localOnly) {
-    const key = `${normalizeDateIso(sess.date)}|${sess.workoutId || sess.workoutName}`;
-    byKey.set(key, sess);
-  }
+  const sheetSessionsByKey = new Map();
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i] || {};
@@ -136,7 +132,7 @@ export function syncSessionsFromSheetRows(state, rows = []) {
     const workoutName = plan?.workoutName || String(sessaoRaw).trim() || 'Treino';
     const sessionKey = `${date}|${workoutId}`;
 
-    let session = byKey.get(sessionKey);
+    let session = sheetSessionsByKey.get(sessionKey);
     if (!session) {
       session = {
         id: `sheet-sess-${sessionKey}`,
@@ -151,14 +147,13 @@ export function syncSessionsFromSheetRows(state, rows = []) {
         sheetKey: sessionKey,
         fromSheet: true
       };
-      byKey.set(sessionKey, session);
+      sheetSessionsByKey.set(sessionKey, session);
     }
 
-    if (!Array.isArray(session.exercises)) session.exercises = [];
-    if (!Array.isArray(session.rowIndices)) session.rowIndices = [];
     session.rowIndices.push(rowIndex);
 
-    if (obs) {
+    // 2) Evita repetir "Registrado via Web App" várias vezes
+    if (obs && !session.notes.includes(obs)) {
       session.notes = session.notes ? `${session.notes} · ${obs}` : obs;
     }
 
@@ -188,7 +183,17 @@ export function syncSessionsFromSheetRows(state, rows = []) {
     }
   }
 
-  state.workoutSessions = Array.from(byKey.values()).sort((a, b) =>
+  // 3) Se a mesma sessão (data + ficha) já veio da planilha, ela substitui a cópia local
+  const merged = new Map();
+  for (const sess of localOnly) {
+    const key = `${normalizeDateIso(sess.date)}|${sess.workoutId || sess.workoutName}`;
+    merged.set(key, sess);
+  }
+  for (const [key, sess] of sheetSessionsByKey.entries()) {
+    merged.set(key, sess);
+  }
+
+  state.workoutSessions = Array.from(merged.values()).sort((a, b) =>
     String(a.date).localeCompare(String(b.date))
   );
   state.lastLoads = buildLastLoadsMap(state.workoutSessions);
