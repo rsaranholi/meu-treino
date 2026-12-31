@@ -116,6 +116,17 @@ export function syncRunsFromSheetRows(state, rows = []) {
   const localOnly = currentRuns.filter((r) => !r.fromSheet);
   const sheetRunsByKey = new Map();
 
+  const normalizeRunKey = (date, distanceKm, label) => {
+    const cleanLabel = String(label || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+    const dist = Number(distanceKm) || 0;
+    return `${normalizeDateIso(date)}|${dist.toFixed(1)}|${cleanLabel}`;
+  };
+
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i] || {};
     const sessaoRaw = String(row.sessao ?? row.Sessao ?? row.tipo ?? '').trim();
@@ -145,10 +156,10 @@ export function syncRunsFromSheetRows(state, rows = []) {
       .match(/(\d+(?:\.\d+)?)\s*km/i);
     const distanceKm = distanceMatch ? Number(distanceMatch[1]) : parseNumber(duracaoRaw, 0);
 
-    const key = `${date}|${distanceKm}|${lowerSessao}|${paceRaw}|${duracaoRaw}|${rowIndex}`;
-    if (sheetRunsByKey.has(key)) continue;
+    const semanticKey = normalizeRunKey(date, distanceKm, sessaoRaw || exercicio);
+    const mapKey = `${semanticKey}|row-${rowIndex}`;
 
-    sheetRunsByKey.set(key, {
+    sheetRunsByKey.set(mapKey, {
       id: `sheet-run-${date}-${rowIndex}`,
       date,
       type: sessaoRaw || 'Corrida',
@@ -163,11 +174,21 @@ export function syncRunsFromSheetRows(state, rows = []) {
     });
   }
 
+  // Coleta as chaves semânticas que já vieram da planilha
+  const sheetSemanticKeys = new Set(
+    Array.from(sheetRunsByKey.values()).map((r) =>
+      normalizeRunKey(r.date, r.distanceKm, r.type || r.title)
+    )
+  );
+
   const merged = new Map();
+  // Só mantém corrida local se ela ainda não existir na planilha
   for (const run of localOnly) {
-    const fallbackKey = `${normalizeDateIso(run.date)}|${Number(run.distanceKm) || 0}|${String(run.type || run.title || '').toLowerCase().trim()}|${run.pace || ''}|${run.duration || ''}|local-${run.id || ''}`;
-    merged.set(fallbackKey, run);
+    const semKey = normalizeRunKey(run.date, run.distanceKm, run.type || run.title);
+    if (sheetSemanticKeys.has(semKey)) continue;
+    merged.set(`local-${run.id || semKey}`, run);
   }
+
   for (const [key, run] of sheetRunsByKey.entries()) {
     merged.set(key, run);
   }
