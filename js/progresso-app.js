@@ -162,6 +162,22 @@ function computePRs(sessions) {
   return [...map.values()].sort((a, b) => b.kg - a.kg);
 }
 
+function dedupeSessions(sessions) {
+  const seen = new Set();
+  const out = [];
+  for (const s of sessions || []) {
+    if (!s) continue;
+    const key =
+      s.sheetKey ||
+      s.id ||
+      `${s.date || ''}|${s.workoutName || ''}|${s.summary || ''}|${s.maxLoadKg ?? ''}|${(s.exercises || []).length}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  return out;
+}
+
 function renderHistoryByDate() {
   const listEl = document.getElementById('history-list');
   const countEl = document.getElementById('history-count');
@@ -174,7 +190,7 @@ function renderHistoryByDate() {
     return byDate.get(key);
   };
 
-  for (const s of state.workoutSessions || []) ensureDay(s.date).workouts.push(s);
+  for (const s of dedupeSessions(state.workoutSessions)) ensureDay(s.date).workouts.push(s);
   for (const r of state.runs || []) ensureDay(r.date).runs.push(r);
 
   const days = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
@@ -370,6 +386,7 @@ function init() {
         renderAll();
       });
   }
+  
 }
 
 init();
