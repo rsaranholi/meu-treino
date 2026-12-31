@@ -66,12 +66,10 @@ function parseSetsFromRow(cargaRaw, repsRaw) {
   const repsText = String(repsRaw ?? '').trim();
   const repsNums = repsText.match(/\d+/g);
 
-  // Ex.: "10, 10, 8" -> 3 séries com mesmo kg
   if (repsNums && repsNums.length > 1 && repsText.includes(',')) {
     return repsNums.map((r) => ({ kg, reps: Number(r) || 0 }));
   }
 
-  // Ex.: "3x10" -> 3 séries de 10 reps
   const multMatch = repsText.toLowerCase().match(/(\d+)\s*x\s*(\d+)/);
   if (multMatch) {
     const count = Math.min(10, Math.max(1, Number(multMatch[1]) || 1));
@@ -108,8 +106,7 @@ function buildLastLoadsMap(sessions = []) {
 }
 
 export function syncSessionsFromSheetRows(state, rows = []) {
-  const currentSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
-  // Mantém apenas sessões locais que ainda não vieram da planilha
+  const currentSessions = Array.isArray(state.workoutSessions) ? [...state.workoutSessions] : [];
   const localOnly = currentSessions.filter((s) => !s.fromSheet);
   const byKey = new Map();
 
@@ -135,7 +132,6 @@ export function syncSessionsFromSheetRows(state, rows = []) {
     const repsDur = String(row.repsOuDuracao ?? row.reps ?? '').trim();
     const obs = String(row.observacoes ?? row.obs ?? '').trim();
 
-    // Chave por DIA + FICHA (não por linha de exercício)
     const workoutId = plan?.workoutId || 'custom';
     const workoutName = plan?.workoutName || String(sessaoRaw).trim() || 'Treino';
     const sessionKey = `${date}|${workoutId}`;
@@ -197,6 +193,81 @@ export function syncSessionsFromSheetRows(state, rows = []) {
   );
   state.lastLoads = buildLastLoadsMap(state.workoutSessions);
   return state.workoutSessions;
+}
+
+export async function testAppsScriptConnection(syncConfig) {
+  const endpointUrl = syncConfig?.endpointUrl;
+  const token = syncConfig?.token;
+  if (!endpointUrl || !token) {
+    return { ok: false, error: 'URL ou token não configurados' };
+  }
+
+  const url = new URL(endpointUrl);
+  url.searchParams.set('token', token);
+  url.searchParams.set('action', 'list');
+
+  const resp = await fetch(url.toString(), { method: 'GET' });
+  return await resp.json();
+}
+
+export function enqueueSheetRow(row, onStatus) {
+  const queue = loadSyncQueue();
+  queue.push({
+    id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toISOString(),
+    payload: row
+  });
+  saveSyncQueue(queue);
+  if (typeof onStatus === 'function') {
+    onStatus(`Na fila (${queue.length} pendente(s)).`);
+  }
+  return queue;
+}
+
+export async function flushSyncQueue(currentState, onStatus) {
+  const baseState = currentState || loadState();
+  const { endpointUrl, token } = baseState.syncConfig || {};
+  const queue = loadSyncQueue();
+
+  if (!queue.length) {
+    if (typeof onStatus === 'function') onStatus('Nenhuma pendência na fila.');
+    return { ok: true, sentCount: 0 };
+  }
+  if (!endpointUrl || !token) {
+    if (typeof onStatus === 'function') onStatus('Salve URL e Token para enviar.');
+    return { ok: false, sentCount: 0 };
+  }
+
+  const remaining = [];
+  let sentCount = 0;
+
+  for (const item of queue) {
+    try {
+      const resp = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token,
+          action: 'append',
+          row: item.payload ?? item
+        })
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && (!data || data.ok !== false)) {
+        sentCount += 1;
+      } else {
+        remaining.push(item);
+      }
+    } catch {
+      remaining.push(item);
+    }
+  }
+
+  saveSyncQueue(remaining);
+  if (typeof onStatus === 'function') {
+    onStatus(remaining.length ? `Restam ${remaining.length} pendente(s).` : 'Fila enviada com sucesso.');
+  }
+  return { ok: remaining.length === 0, sentCount, remainingCount: remaining.length };
 }
 
 export async function pullFromAppsScript(currentState, onStatus) {
