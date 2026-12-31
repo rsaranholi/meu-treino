@@ -142,3 +142,41 @@ html:not(.dark) #sync-queue-badge {
   border-color: #cbd5e1;
   color: #1e293b;
 }
+
+/* Contraste de alertas, pace e placeholders no modo claro */
+html:not(.dark) #recovery-alert.bg-lime-500\/10 {
+  background-color: #ecfccb;
+  border-color: #65a30d;
+  color: #365314;
+}
+
+html:not(.dark) #recovery-alert.bg-amber-500\/10 {
+  background-color: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+
+html:not(.dark) #recovery-alert strong {
+  color: #1a2e05;
+}
+
+html:not(.dark) #run-pace-preview,
+html:not(.dark) #runs-history .text-lime-400 {
+  color: #3f6212;
+}
+
+html:not(.dark) #runs-history .bg-slate-950\/80 {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+html:not(.dark) #runs-history .bg-slate-900 {
+  background-color: #e2e8f0;
+  color: #1e293b;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
