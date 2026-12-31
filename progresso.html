@@ -41,8 +41,23 @@
         <button id="flush-btn" type="button" class="px-3 py-2 rounded-xl bg-lime-500/20 hover:bg-lime-500/30 border border-lime-500/30 text-xs font-semibold text-lime-200 transition">
           Enviar fila
         </button>
-        <button type="button" data-sub="historico" class="sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0">Histórico</button>
+        <button type="button" data-sub="historico" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-500/30 text-slate-500/30 text-xs font-semibold">Histórico</button>
       </div>
+        <button
+          id="theme-toggle"
+          type="button"
+          aria-label="Alternar tema"
+          class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition active:scale-95"
+          title="Alternar tema escuro/claro"
+          >
+          <svg id="icon-sun" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>  
     </div>
   </header>
 
@@ -119,9 +134,9 @@
   </nav>
 
 <script type="module">
-    import { loadState, loadSyncQueue, saveSyncQueue } from './js/app-storage.js';
+    import { loadState, saveState, loadSyncQueue, saveSyncQueue } from './js/app-storage.js';
     import * as appSync from './js/app-sync.js';
-
+  
     let state = loadState() || { workoutSessions: [], runs: [], syncConfig: {} };
     state.workoutSessions = Array.isArray(state.workoutSessions) ? state.workoutSessions : [];
     state.runs = Array.isArray(state.runs) ? state.runs : [];
@@ -433,7 +448,24 @@
           msgEl.textContent = `Erro no pull: ${String(err)}`;
           renderAll();
         });
+        }
+      function applyTheme() {
+      const isDark = state.theme !== 'light';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.body.className = isDark
+        ? 'bg-slate-950 text-slate-100 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/30'
+        : 'bg-slate-100 text-slate-900 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/20';
+      document.getElementById('icon-sun')?.classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon')?.classList.toggle('hidden', isDark);
     }
+    
+    document.getElementById('theme-toggle')?.addEventListener('click', () => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      saveState(state);
+      applyTheme();
+    });
+    
+    applyTheme();
   </script>
 
 </body>
