@@ -61,18 +61,9 @@ function normalizeExerciseId(name) {
     .replace(/^_+|_+$/g, '') || 'exercicio';
 }
 
-function parseSetsFromRow(cargaRaw, repsRaw) {
+function parseSetsFromRow(cargaRaw, repsRaw, fallbackSetsCount = 1) {
   const kg = parseNumber(cargaRaw, 0);
   const repsText = String(repsRaw ?? '').trim();
-
-  // Evita que uma data/ano solto do Sheets (ex.: "2012" ou "12/12/2012") vire 2012 reps
-  if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(repsText)) {
-    const parts = repsText.split('/').map((n) => Number(n));
-    const looksLikeYear = parts.some((n) => n >= 1900 && n <= 2100);
-    if (looksLikeYear) {
-      return kg > 0 ? [{ kg, reps: 0 }] : [];
-    }
-  }
 
   // Formato "3x12"
   const multMatch = repsText.toLowerCase().match(/(\d+)\s*x\s*(\d+)/);
@@ -83,7 +74,7 @@ function parseSetsFromRow(cargaRaw, repsRaw) {
   }
 
   // Listas separadas por vírgula, ponto e vírgula ou barra (ex.: "12, 12, 12")
-  if (/[,;/]/.test(repsText)) {
+  if (/[,;/]/.test(repsText) && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(repsText)) {
     const parts = repsText
       .split(/[,;/]+/)
       .map((p) => parseNumber(p, NaN))
@@ -93,11 +84,23 @@ function parseSetsFromRow(cargaRaw, repsRaw) {
     }
   }
 
+  // Evita que uma data/ano solto do Sheets (ex.: "2012" ou "12/12/2012") vire 2012 reps
+  if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(repsText)) {
+    const parts = repsText.split('/').map((n) => Number(n));
+    if (parts.some((n) => n >= 1900 && n <= 2100)) {
+      return kg > 0 ? [{ kg, reps: 0 }] : [];
+    }
+  }
+
   const reps = parseNumber(repsText, 0);
   const safeReps = reps > 200 ? 0 : reps;
-  return kg > 0 || safeReps > 0 ? [{ kg, reps: safeReps }] : [];
+  if (kg > 0 || safeReps > 0) {
+    return [{ kg, reps: safeReps }];
+  }
+  return fallbackSetsCount > 1
+    ? Array.from({ length: fallbackSetsCount }, () => ({ kg, reps: 0 }))
+    : [];
 }
-
 function buildLastLoadsMap(sessions = []) {
   const lastLoads = {};
   const sorted = [...sessions].sort((a, b) =>
