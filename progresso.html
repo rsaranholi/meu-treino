@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#020617" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23a3e635'/></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./css/style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -21,15 +22,6 @@
       }
     };
   </script>
-  <style>
-    html, body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      margin: 0;
-    }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-[100dvh] overflow-hidden flex flex-col selection:bg-sky-500/30">
   <!-- Cabeçalho Fixo -->
@@ -49,6 +41,7 @@
         <button id="flush-btn" type="button" class="px-3 py-2 rounded-xl bg-lime-500/20 hover:bg-lime-500/30 border border-lime-500/30 text-xs font-semibold text-lime-200 transition">
           Enviar fila
         </button>
+        <button type="button" data-sub="historico" class="sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0">Histórico</button>
       </div>
     </div>
   </header>
@@ -102,7 +95,15 @@
         </div>
         <div id="fichas-list" class="space-y-2"></div>
       </section>
-
+      
+      <section id="sub-historico" class="hidden rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white">Histórico por Data</h2>
+            <span id="history-count" class="text-xs text-slate-400">0 dias</span>
+          </div>
+        <div id="history-list" class="space-y-2"></div>
+      </section>
+      
       <p id="sync-msg" class="text-xs text-slate-400 min-h-[1rem]"></p>
     </div>
   </main>
@@ -126,6 +127,7 @@
     state.runs = Array.isArray(state.runs) ? state.runs : [];
 
     const msgEl = document.getElementById('sync-msg');
+    let expandedDate = null;
 
     async function pullSafe(currentState, onStatus) {
       if (typeof appSync.pullFromAppsScript === 'function') {
@@ -160,6 +162,11 @@
       if (n.includes('superior b')) return 'Sup B';
       if (n.includes('inferior b')) return 'Inf B';
       return String(name || 'Treino').slice(0, 6);
+    }
+
+    function formatDateBr(iso) {
+      const parts = String(iso || '').split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : (iso || 'Sem data');
     }
 
     function renderVolumeSvg(sessions) {
@@ -251,6 +258,88 @@
       return [...map.values()].sort((a, b) => b.kg - a.kg);
     }
 
+    function renderHistoryByDate() {
+      const listEl = document.getElementById('history-list');
+      const countEl = document.getElementById('history-count');
+      if (!listEl || !countEl) return;
+
+      const byDate = new Map();
+      const ensureDay = (date) => {
+        const key = date || 'sem-data';
+        if (!byDate.has(key)) byDate.set(key, { date: key, workouts: [], runs: [] });
+        return byDate.get(key);
+      };
+
+      for (const s of state.workoutSessions || []) ensureDay(s.date).workouts.push(s);
+      for (const r of state.runs || []) ensureDay(r.date).runs.push(r);
+
+      const days = [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+      countEl.textContent = `${days.length} dia(s)`;
+
+      if (!days.length) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400">Nenhum treino ou corrida registrada ainda.</p>';
+        return;
+      }
+
+      listEl.innerHTML = days.map((d) => {
+        const open = expandedDate === d.date;
+        const chips = [
+          ...d.workouts.map((w) => w.workoutName || 'Treino'),
+          ...d.runs.map((r) => `${r.type || 'Corrida'} ${r.distanceKm || 0}km`)
+        ];
+
+        const workoutDetails = d.workouts.map((w) => {
+          const exHtml = (w.exercises || []).length
+            ? w.exercises.map((ex) => {
+                const setsTxt = (ex.sets || []).map((st, idx) => `S${idx + 1}: ${st.kg || 0}kg×${st.reps || 0}`).join(' · ');
+                return `<li class="text-slate-300"><strong class="text-white">${ex.name}</strong>${setsTxt ? ` — ${setsTxt}` : ''}</li>`;
+              }).join('')
+            : `<li class="text-slate-400">${w.summary || (w.maxLoadKg ? `Carga máx: ${w.maxLoadKg} kg` : 'Resumo sincronizado da planilha')}</li>`;
+
+          return `
+            <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-lime-300 text-xs">${w.workoutName || 'Treino'}</span>
+                ${w.notes ? `<span class="text-[11px] text-slate-400 truncate">${w.notes}</span>` : ''}
+              </div>
+              <ul class="text-xs space-y-1 pl-3 list-disc">${exHtml}</ul>
+            </div>
+          `;
+        }).join('');
+
+        const runDetails = d.runs.map((r) => `
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-sky-300">${r.type || 'Corrida'}</span>
+              <span class="text-slate-300 ml-2">${r.distanceKm || 0} km · ${r.durationMin || 0} min</span>
+            </div>
+            <span class="text-slate-400">RPE ${r.rpe ?? '-'}</span>
+          </div>
+        `).join('');
+
+        return `
+          <div class="rounded-xl bg-slate-950/80 border border-slate-800 overflow-hidden">
+            <button type="button" data-history-date="${d.date}" class="history-toggle w-full p-3 flex items-center justify-between gap-3 text-left hover:bg-slate-900/60 transition">
+              <div>
+                <p class="text-sm font-bold text-white">${formatDateBr(d.date)}</p>
+                <p class="text-xs text-slate-400">${chips.join(' · ')}</p>
+              </div>
+              <span class="text-xs font-semibold text-sky-300 shrink-0">${open ? 'Fechar' : 'Ver'}</span>
+            </button>
+            ${open ? `<div class="px-3 pb-3 space-y-2 border-t border-slate-800/80 pt-2.5">${workoutDetails}${runDetails}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.history-toggle').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const dt = btn.dataset.historyDate;
+          expandedDate = expandedDate === dt ? null : dt;
+          renderHistoryByDate();
+        });
+      });
+    }
+
     function renderAll() {
       const queue = loadSyncQueue();
       const totalKm = (state.runs || []).reduce((acc, r) => acc + (Number(r.distanceKm) || 0), 0);
@@ -291,13 +380,15 @@
         : '<p class="text-xs text-slate-400">Nenhuma sessão registrada ainda.</p>';
 
       renderVolumeSvg(state.workoutSessions);
+      renderHistoryByDate();
     }
 
     document.querySelectorAll('.sub-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.sub;
-        ['prs', 'fichas'].forEach((s) => {
-          document.getElementById(`sub-${s}`).classList.toggle('hidden', s !== target);
+        ['prs', 'fichas', 'historico'].forEach((s) => {
+          const el = document.getElementById(`sub-${s}`);
+          if (el) el.classList.toggle('hidden', s !== target);
         });
         document.querySelectorAll('.sub-btn').forEach((b) => {
           const active = b.dataset.sub === target;
@@ -306,6 +397,7 @@
             : 'sub-btn px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 text-xs font-semibold shrink-0';
         });
         if (target === 'fichas') renderVolumeSvg(state.workoutSessions);
+        if (target === 'historico') renderHistoryByDate();
       });
     });
 
@@ -343,5 +435,6 @@
         });
     }
   </script>
+
 </body>
 </html>
