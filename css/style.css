@@ -180,3 +180,29 @@ html:not(.dark) textarea::placeholder {
   color: #64748b;
   opacity: 1;
 }
+
+/* Contraste do cabeçalho e sub-abas no progresso.html (modo claro) */
+html:not(.dark) header #pull-btn {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+html:not(.dark) header #flush-btn {
+  background-color: #ecfccb;
+  border-color: #65a30d;
+  color: #3f6212;
+}
+
+html:not(.dark) header .sub-btn,
+html:not(.dark) .sub-btn {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html:not(.dark) .sub-btn.border-sky-400 {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
