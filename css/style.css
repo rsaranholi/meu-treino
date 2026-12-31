@@ -206,3 +206,15 @@ html:not(.dark) .sub-btn.border-sky-400 {
   border-color: #0284c7;
   color: #0369a1;
 }
+
+html:not(.dark) header #history-nav-btn {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html:not(.dark) header #history-nav-btn.border-sky-400 {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
